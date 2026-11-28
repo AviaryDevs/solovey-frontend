@@ -339,7 +339,8 @@ for (const layout of ['classic', 'nexus']) {
     const catalog = await page.request.get(`${base}/groups`)
     expect(catalog.ok()).toBeTruthy()
     const groupFromBackend = (await catalog.json()).obj.groups.find((group: { id: string }) => group.id === groupId)
-    const target = groupFromBackend?.targets.findIndex((item: { probes: string[] }) => item.probes.includes('youtube-cdn')) ?? -1
+    // Deep diagnostics add the CDN probe at runtime for the media redirector.
+    const target = groupFromBackend?.targets.findIndex((item: { host: string }) => item.host === 'redirector.googlevideo.com') ?? -1
     expect(target).toBeGreaterThanOrEqual(0)
     await page.route(`**/${base}/options`, route => route.fulfill({ json: { success: true, msg: '', obj: {
       outbounds: [path.ref], resolvers: [], unavailable: { PANEL: 'panel_ingress_not_qualified', HOST_BASELINE: 'host_baseline_not_observable' },
