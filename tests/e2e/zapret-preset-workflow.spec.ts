@@ -106,15 +106,52 @@ for (const layout of ['classic', 'nexus']) {
     await editor.getByRole('button', { name: 'Save', exact: true }).click()
     await expect(row(name)).toBeVisible()
     const result = await load(catalogPath)
-    const record = Object.values(result.catalog.records as Record<string, { name: string; definition: { id: string; managedLua: object[] } }>)
+    type LuaStrategy = { name: string; raw: string; inactiveLua?: object[]; definition: { id: string; managedLua?: object[] } }
+    const record = Object.values(result.catalog.records as Record<string, LuaStrategy>)
       .find(item => item.name === name)!
-    expect(record.definition.managedLua).toEqual([
+    const selections = [
       { id, revision: saved.draftRevisions[id] },
       { id: external, revision: saved.draftRevisions[external], approveImported: true },
-    ])
+    ]
+    expect(record.definition.managedLua).toEqual(selections)
     expect(result.references).toEqual(baseline.references)
+
+    // The inactive callback keeps its selections, including the local approval.
+    // The raw editor can save and edit native source beyond the old 8 KiB limit.
+    const native = editor.getByRole('textbox', { name: 'Native options', exact: true })
+    const passive = '--name=plain --filter-tcp=80\n'
+    const callback = '--filter-tcp=18080 --lua-desync=fixture_callback'
+    const comment = '# retain editor context for the disabled profile\n'.repeat(190)
+    const paused = comment + passive + '--new=lua --skip ' + callback
+    await row(name).getByRole('button', { name: 'Edit strategy' }).click()
+    expect(await native.getAttribute('maxlength')).toBeNull()
+    await native.fill(paused)
+    await editor.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(row(name)).toBeVisible()
+    const inactive = (await load(catalogPath)).catalog.records[record.definition.id] as LuaStrategy
+    expect(inactive.raw).toBe(paused)
+    expect(inactive.definition.managedLua).toBeUndefined()
+    expect(inactive.inactiveLua).toEqual(selections)
+
+    await page.reload()
+    await row(name).getByRole('button', { name: 'Edit strategy' }).click()
+    await expect(native).toHaveValue(paused)
+    await expect(approve).toBeChecked()
+    const retained = editor.locator('details').filter({ has: editor.getByText('Lua dependencies (load order)', { exact: true }) })
+    const selected = retained.locator('strong')
+    await expect(selected).toHaveText([id, external])
+    const enabled = paused.replace('--skip ', '')
+    await native.fill(enabled)
+    await editor.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(row(name)).toBeVisible()
+    const reopened = await load(catalogPath)
+    const enabledRecord = reopened.catalog.records[record.definition.id] as LuaStrategy
+    expect(enabledRecord.raw).toBe(enabled)
+    expect(enabledRecord.inactiveLua).toBeUndefined()
+    expect(enabledRecord.definition.managedLua).toEqual(selections)
+    expect(reopened.references).toEqual(baseline.references)
     const removed = await page.request.post(catalogPath, { headers: mutationHeaders(await csrfToken(page)),
-      data: { action: 'delete', id: record.definition.id, expectedRevision: result.revision } })
+      data: { action: 'delete', id: record.definition.id, expectedRevision: reopened.revision } })
     expect((await removed.json()).success).toBe(true)
     await click('Refresh')
     await page.getByRole('tab', { name: 'Lists & assets' }).click()
