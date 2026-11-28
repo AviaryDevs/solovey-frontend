@@ -137,7 +137,7 @@ for (const layout of ['classic', 'nexus']) {
     await row(name).getByRole('button', { name: 'Edit strategy' }).click()
     await expect(native).toHaveValue(paused)
     await expect(approve).toBeChecked()
-    const retained = editor.locator('details').filter({ has: editor.getByText('Lua dependencies (load order)', { exact: true }) })
+    const retained = editor.locator('details').filter({ has: page.getByText('Lua dependencies (load order)', { exact: true }) })
     const selected = retained.locator('strong')
     await expect(selected).toHaveText([id, external])
     const enabled = paused.replace('--skip ', '')
