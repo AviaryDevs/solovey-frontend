@@ -38,6 +38,10 @@ export const OutTypes = {
 	Failover: 'failover',
 }
 
+export function hasServerPortRanges(value: unknown): boolean {
+  return Array.isArray(value) ? value.length > 0 : typeof value === 'string' && value.trim().length > 0
+}
+
 type OutType = typeof OutTypes[keyof typeof OutTypes]
 
 interface OutboundBasics {
@@ -277,8 +281,8 @@ export interface Hysteria2 extends OutboundBasics, Dial, QUICTuning {
   hop_interval_max?: string
   disable_chrome_parrot?: boolean
   server: string
-  server_port: number
-  server_ports?: string[]
+  server_port?: number
+  server_ports?: string | string[]
   hop_interval: string
   up_mbps?: number
   down_mbps?: number

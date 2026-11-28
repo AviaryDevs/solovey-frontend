@@ -33,7 +33,7 @@ import type { Hysteria2Realm } from '@/types/outbounds'
 import SecretCredentialField from '@/components/fields/SecretCredentialField.vue'
 import DomainResolver from '@/components/fields/DomainResolver.vue'
 
-const props = defineProps<{ data: { realm?: Hysteria2Realm & { stun_domain_resolver?: import('@/types/dial').DomainResolveOptions }; server?: string; server_port?: number; server_ports?: string[] }; available: boolean; direction?: string }>()
+const props = defineProps<{ data: { realm?: Hysteria2Realm & { stun_domain_resolver?: import('@/types/dial').DomainResolveOptions }; server?: string; server_port?: number; server_ports?: string | string[] }; available: boolean; direction?: string }>()
 const { t } = useI18n()
 const confirmDirect = ref(false)
 const ipVersions = [{ title: t('types.hy.realmAuto'), value: 0 }, { title: 'IPv4', value: 4 }, { title: 'IPv6', value: 6 }]

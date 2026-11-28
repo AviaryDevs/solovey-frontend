@@ -78,7 +78,7 @@ for (const mode of ['classic', 'nexus']) {
         { id: 98_001, tag: http, type: 'http', server: '203.0.113.2', server_port: 19080,
           zapret: { outboundRef: http, strategyRef: strategy, enabled } },
         { id: 98_002, tag: hy2, type: 'hysteria2', server: '2001:db8:2::2', server_port: 19452, tls: { enabled: true } },
-        { id: 98_003, tag: hopping, type: 'hysteria2', server: '2001:db8:2::2', server_port: 19452, server_ports: ['19452:19455'], tls: { enabled: true } },
+        { id: 98_003, tag: hopping, type: 'hysteria2', server: '2001:db8:2::2', server_ports: '19452:19455', hop_interval: '1s', tls: { enabled: true } },
         { id: 98_004, tag: selector, type: 'selector', outbounds: [http, hy2, vless, tuic], default: http },
         { id: 98_005, tag: vless, type: 'vless', server: '203.0.113.2', server_port: 19081, network: 'udp' },
         { id: 98_006, tag: tuic, type: 'tuic', server: '203.0.113.2', server_port: 19452, network: 'tcp', tls: { enabled: true } },
@@ -133,8 +133,15 @@ for (const mode of ['classic', 'nexus']) {
     await editor.getByRole('button', { name: 'Save', exact: true }).click()
     await expect.poll(() => saves.at(-1)).toMatchObject({ tag: hy2, server_port: 19452, zapret: { outboundRef: hy2, strategyRef: strategy, enabled: true } })
     await edit(hopping)
-    await expect(toggle).toBeDisabled()
-    await expect(editor.getByText(/cannot admit a hopping port range/)).toBeVisible()
+    await expect(editor.getByRole('textbox', { name: /^Port Ranges/ })).toHaveValue('19452:19455')
+    await expect(toggle).toBeEnabled()
+    await expect(editor.getByText(/must cover every hopping port in each selected IP family/)).toBeVisible()
+    await toggle.check()
+    await editor.getByRole('combobox', { name: 'Zapret strategy', exact: true }).press('Enter')
+    await page.getByRole('option', { name: 'Outer strategy', exact: true }).click()
+    await editor.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect.poll(() => saves.at(-1)).toMatchObject({ tag: hopping, server_ports: '19452:19455', hop_interval: '1s', zapret: { outboundRef: hopping, strategyRef: strategy, enabled: true } })
+    expect(saves.at(-1)).not.toHaveProperty('server_port')
     for (const [tag, port, scope] of [[vless, 19081, 'Outer TCP only'], [tuic, 19452, 'Outer QUIC/UDP only']] as const) {
       await edit(tag)
       await expect(toggle).toBeEnabled()
