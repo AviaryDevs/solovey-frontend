@@ -325,6 +325,86 @@ for (const layout of ['classic', 'nexus']) {
     await page.screenshot({ path: info.outputPath(`${layout}-blockcheck-address-evidence.png`) })
   })
 
+  test(`${layout} distinguishes CDN discovery and verified TLS from a transfer sample`, async ({ page }, info) => {
+    await page.addInitScript(value => window.localStorage.setItem('sui:ui:mode', value), layout)
+    if (layout === 'nexus') await page.setViewportSize({ width: 390, height: 844 })
+    await login(page)
+    await enableComponent(page, 'blockcheck')
+    const base = 'api/components/blockcheck'
+    const path = { mode: 'OUTBOUND', ref: 'fixture-cdn' }
+    const groupId = 'youtube'
+    const startedAt = '2026-11-28T18:01:00Z'
+    const finishedAt = '2026-11-28T18:01:01Z'
+    const cdnHost = 'rr1---sn-r8e-fixture.googlevideo.com'
+    const catalog = await page.request.get(`${base}/groups`)
+    expect(catalog.ok()).toBeTruthy()
+    const groupFromBackend = (await catalog.json()).obj.groups.find((group: { id: string }) => group.id === groupId)
+    // Deep diagnostics add the CDN probe at runtime for the media redirector.
+    const target = groupFromBackend?.targets.findIndex((item: { host: string }) => item.host === 'redirector.googlevideo.com') ?? -1
+    expect(target).toBeGreaterThanOrEqual(0)
+    await page.route(`**/${base}/options`, route => route.fulfill({ json: { success: true, msg: '', obj: {
+      outbounds: [path.ref], resolvers: [], unavailable: { PANEL: 'panel_ingress_not_qualified', HOST_BASELINE: 'host_baseline_not_observable' },
+    } } }))
+    let attempts = 0
+    // Replay observations against the installed catalog and normal UI workflow.
+    await page.route(`**/${base}/run/stream`, route => {
+      expect(route.request().postDataJSON()).toMatchObject({ groupId, path, depth: 'deep' })
+      attempts++
+      const sample = attempts === 2
+      const row = {
+        target, targetRef: 'fixture-youtube-cdn', probe: 'youtube-cdn', elapsedMs: 120,
+        attemptedAddress: '198.51.100.4', addressFamily: 'ipv4', cdnHost, cdnRef: 'fixture-cdn-node', cdnSource: 'player',
+        tlsVerified: true, tlsVersion: 'TLS 1.3',
+        ...(sample
+          ? { stage: 'transfer', status: 'http_response', httpStatus: 206, bodyBytes: 65536, bodyExpected: 65536 }
+          : { stage: 'tls', status: 'unobservable', reason: 'youtube_cdn_tls_only' }),
+      }
+      const operationId = `fixture-cdn-${attempts}`
+      const active = { operationId, phase: 'RUNNING', cancelSupported: true }
+      const done = { ...active, phase: 'COMPLETED', cancelSupported: false }
+      const progress = { groupsDone: 0, totalGroups: 1, probesDone: 0, totalProbes: 1 }
+      const finalProgress = { ...progress, groupsDone: 1, probesDone: 1 }
+      const group = { id: groupId, completed: 1, total: 1 }
+      const report = { job: { jobId: operationId, phase: 'COMPLETED' }, groupId, groupRevision: 'fixture-v1',
+        family: 'any', path, pathEvidence: { host: { id: 'local' }, generation: 'fixture-core', scope: 'outbound-proxy-connect' }, startedAt, finishedAt }
+      const events = [
+        { kind: 'started', job: active, progress, startedAt },
+        { kind: 'progress', job: active, progress: { ...progress, probesDone: 1 }, group, rows: [row] },
+        { kind: 'group', job: active, progress: finalProgress, group, report },
+        { kind: 'finished', job: done, progress: finalProgress, startedAt, finishedAt },
+      ]
+      return route.fulfill({ contentType: 'application/x-ndjson', body: events.map(event => JSON.stringify(event)).join('\n') + '\n' })
+    })
+    await page.goto(`hosts/local/blockcheck?outbound=${path.ref}`)
+    const workflow = page.locator('.blockcheck')
+    const depth = page.getByRole('combobox', { name: 'Diagnostic scope', exact: true })
+    await workflow.locator('.v-select').filter({ has: depth }).locator('.v-field').click()
+    await page.getByRole('option', { name: 'Deep', exact: true }).click()
+    const card = workflow.locator(`[data-group-id="${groupId}"]`)
+    const check = card.getByRole('button', { name: 'Check', exact: true })
+    await check.click()
+    await card.getByRole('button', { name: 'Group details', exact: true }).click()
+    const details = workflow.locator('.target-result').filter({ hasText: 'redirector.googlevideo.com' })
+    await expect(details).toHaveCount(1)
+    const scope = details.locator('.attempt-scope').filter({ has: page.getByRole('heading', { name: 'Destination tried: 198.51.100.4', exact: true }) })
+    if (!await details.evaluate(element => (element as HTMLDetailsElement).open)) await details.locator('summary').click()
+    await expect(scope.locator('[data-stage="discovery"][data-availability="available"]')).toBeVisible()
+    await expect(scope.locator('[data-stage="certificate"][data-availability="available"]')).toBeVisible()
+    await expect(scope.locator('[data-stage="transfer"][data-availability="unconfirmed"]')).toBeVisible()
+    await expect(scope).toContainText('No signed transfer sample was available')
+    await expect(scope).toContainText(`Discovered CDN node: ${cdnHost}`)
+    await check.click()
+    const sampleStage = '[data-stage="transfer"][data-availability="available"]'
+    await expect(details.locator(sampleStage)).toBeAttached()
+    await expect(check).toBeEnabled()
+    if (!await details.evaluate(element => (element as HTMLDetailsElement).open)) await details.locator('summary').click()
+    await expect(scope.locator(sampleStage)).toBeVisible()
+    await expect(scope.getByRole('listitem').filter({ hasText: 'YouTube video CDN' })).toContainText('65536')
+    expect(await workflow.evaluate(element => element.scrollWidth > element.clientWidth + 1)).toBe(false)
+    await scope.scrollIntoViewIfNeeded()
+    await page.screenshot({ path: info.outputPath(`${layout}-blockcheck-video-cdn.png`) })
+  })
+
   test(`${layout} uses the chosen Panel ingress and distinguishes routing from endpoint evidence`, async ({ page }, info) => {
     await page.addInitScript(value => window.localStorage.setItem('sui:ui:mode', value), layout)
     if (layout === 'nexus') await page.setViewportSize({ width: 390, height: 844 })
