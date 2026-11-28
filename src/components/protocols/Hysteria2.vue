@@ -211,7 +211,10 @@ export default {
       set(v:number) { this.$props.data.up_mbps = v>0 ? v : undefined }
     },
     server_ports: {
-      get(): string { return this.$props.data.server_ports?.join(',')?? '' },
+      get(): string {
+        const ranges = this.$props.data.server_ports
+        return Array.isArray(ranges) ? ranges.join(',') : ranges ?? ''
+      },
       set(v:string) { this.$props.data.server_ports = v.length > 0 ? v.split(',').map((item:string) => item.trim()).filter((item:string) => item.length > 0) : undefined }
     },
     masqueradeType: {

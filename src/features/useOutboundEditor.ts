@@ -1,6 +1,6 @@
 import { defineComponent } from 'vue'
 import { coreConfigContract } from '@/types/coreConfigContract'
-import { OutTypes, createOutbound, nativeOutboundGroupValid, NativeLimiterTypes, nativeLimiterValid } from '@/types/outbounds'
+import { OutTypes, createOutbound, hasServerPortRanges, nativeOutboundGroupValid, NativeLimiterTypes, nativeLimiterValid } from '@/types/outbounds'
 import { isNativeTCPTransportDraft } from '@/types/transport'
 import RandomUtil from '@/plugins/randomUtil'
 import Dial from '@/components/fields/Dial.vue'
@@ -153,8 +153,8 @@ export default defineComponent({
           }
         } catch { credentialInvalid = true }
       }
-      const rangeOnly = this.outbound.type === OutTypes.Mieru && !this.outbound.server_port &&
-        (typeof this.outbound.server_ports === 'string' ? this.outbound.server_ports.trim().length > 0 : this.outbound.server_ports?.length > 0)
+      const rangeOnly = (this.outbound.type === OutTypes.Mieru || this.outbound.type === OutTypes.Hysteria2) &&
+        !this.outbound.server_port && hasServerPortRanges(this.outbound.server_ports)
       if (this.outbound.type === OutTypes.Hysteria2 && this.outbound.realm) {
         try { secretMutation(this.outbound.realm.token) } catch { credentialInvalid = true }
         credentialInvalid ||= !this.outbound.realm.server_url?.trim() || !this.outbound.realm.realm_id?.trim()

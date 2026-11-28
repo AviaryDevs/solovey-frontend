@@ -61,7 +61,13 @@ describe('Zapret Dial Options', () => {
     expect(zapretOutboundConflict(http)).toBeUndefined()
     expect(zapretOutboundConflict({ ...hy2, server_ports: [], realm: null })).toBeUndefined()
     expect(zapretOutboundConflict({ ...http, detour: 'underlay' })).toBe('zapretDial.detoured')
-    expect(zapretOutboundConflict({ ...hy2, server_ports: ['443:445'] })).toBe('zapretDial.portHopping')
+    for (const server_ports of ['443:445', ['443:445', '446:447']]) {
+      const hopping = { ...hy2, server_port: undefined, server_ports }
+      expect(zapretOutboundConflict(hopping)).toBeUndefined()
+      expect(zapretDialScope(hopping)).toBe('zapretDial.outerQUICHopping')
+      expect(zapretOutboundConflict({ ...hopping, server: '' })).toBe('zapretDial.fixedEndpoint')
+    }
+    expect(zapretOutboundConflict({ ...hy2, server_port: undefined, server_ports: [] })).toBe('zapretDial.fixedEndpoint')
     expect(zapretOutboundConflict({ ...hy2, realm: {} })).toBe('zapretDial.realm')
     expect(zapretOutboundConflict({ ...http, server_port: '' })).toBe('zapretDial.fixedEndpoint')
     for (const type of ['selector', 'urltest', 'failover', 'wireguard', undefined]) expect(isZapretSocketOwner(type)).toBe(false)

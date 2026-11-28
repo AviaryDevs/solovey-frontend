@@ -1,6 +1,7 @@
 import HttpUtils from '@/plugins/httputil'
 import Data from '@/store/modules/data'
 import { isNativeTCPTransportDraft } from '@/types/transport'
+import { hasServerPortRanges } from '@/types/outbounds'
 
 export interface ZapretBinding {
   outboundRef: string
@@ -10,7 +11,7 @@ export interface ZapretBinding {
 
 export type ZapretOutboundConflict = 'zapretDial.detoured' | 'zapretDial.markConflict' | 'zapretDial.namespaceConflict' |
   'zapretDial.protectPathConflict' | 'zapretDial.realm' |
-  'zapretDial.portHopping' | 'zapretDial.fixedEndpoint' | 'zapretDial.noSocket' |
+  'zapretDial.fixedEndpoint' | 'zapretDial.noSocket' |
   'zapretDial.variableTransport' | 'zapretDial.socksRelay' | 'zapretDial.shadowsocksPlugin'
 
 export interface ZapretCatalogSummary {
@@ -71,7 +72,7 @@ export function zapretEgress(rows: readonly EgressRow[], selected: string | Egre
     if (!isZapretSocketOwner(row.type)) return { state: 'unqualified' }
     if (row.type !== 'direct' && typeof row.detour === 'string' && row.detour) {
       // A separate, negotiated or plugin-owned socket is not resolved here.
-      if ('conflict' in fixedSocket(row)) return { state: 'unqualified' }
+      if ('conflict' in outerSocket(row)) return { state: 'unqualified' }
       proxied = true
       row = byTag.get(row.detour)
       continue
@@ -87,14 +88,11 @@ function enabledOption(value: unknown): boolean {
   return typeof value === 'object' && value !== null && 'enabled' in value && value.enabled === true
 }
 
-function fixedSocket(dial: Record<string, unknown>): { network: 'tcp' | 'quic' | 'tcp+udp' } | { conflict: ZapretOutboundConflict } {
+function outerSocket(dial: Record<string, unknown>): { network: 'tcp' | 'quic' | 'tcp+udp' } | { conflict: ZapretOutboundConflict } {
   const uot = dial.udp_over_tcp === true || enabledOption(dial.udp_over_tcp)
   switch (dial.type) {
     case 'hysteria2':
       if (dial.realm != null) return { conflict: 'zapretDial.realm' }
-      if ((Array.isArray(dial.server_ports) || typeof dial.server_ports === 'string') && dial.server_ports.length > 0) {
-        return { conflict: 'zapretDial.portHopping' }
-      }
       return { network: 'quic' }
     case 'tuic': return { network: 'quic' }
     case 'vless': case 'vmess': case 'trojan': {
@@ -122,8 +120,8 @@ export function zapretDialScope(dial: Record<string, unknown>): string | undefin
   if (zapretOutboundConflict(dial)) return
   if (dial.type === 'direct') return 'zapretDial.scope'
   if (dial.type === 'http') return 'zapretDial.outerTCP'
-  if (dial.type === 'hysteria2') return 'zapretDial.outerQUIC'
-  const socket = fixedSocket(dial)
+  if (dial.type === 'hysteria2') return hasServerPortRanges(dial.server_ports) ? 'zapretDial.outerQUICHopping' : 'zapretDial.outerQUIC'
+  const socket = outerSocket(dial)
   if ('conflict' in socket) return
   switch (socket.network) {
     case 'tcp': return 'zapretDial.outerProxyTCP'
@@ -145,9 +143,11 @@ export function zapretOutboundConflict(dial: Record<string, unknown>): ZapretOut
   }
   if (dial.netns !== undefined && dial.netns !== '') return 'zapretDial.namespaceConflict'
   if (dial.type !== 'direct') {
-    const socket = fixedSocket(dial)
+    const socket = outerSocket(dial)
     if ('conflict' in socket) return socket.conflict
     const port = typeof dial.server_port === 'number' || typeof dial.server_port === 'string' ? Number(dial.server_port) : NaN
-    if (typeof dial.server !== 'string' || !dial.server.trim() || !Number.isInteger(port) || port < 1 || port > 65535) return 'zapretDial.fixedEndpoint'
+    if (typeof dial.server !== 'string' || !dial.server.trim()) return 'zapretDial.fixedEndpoint'
+    const usesHopRanges = dial.type === 'hysteria2' && hasServerPortRanges(dial.server_ports)
+    if (!usesHopRanges && (!Number.isInteger(port) || port < 1 || port > 65535)) return 'zapretDial.fixedEndpoint'
   }
 }
