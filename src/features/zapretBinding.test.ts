@@ -112,6 +112,11 @@ describe('Zapret Dial Options', () => {
     expect(zapretDialScope(shadowsocks)).toBe('zapretDial.outerProxyTCPUDP')
     expect(zapretDialScope({ ...shadowsocks, multiplex: { enabled: true } })).toBe('zapretDial.outerProxyTCP')
     expect(zapretDialScope({ ...shadowsocks, udp_over_tcp: { enabled: true } })).toBe('zapretDial.outerProxyTCP')
-    expect(zapretOutboundConflict({ ...shadowsocks, plugin: 'v2ray-plugin' })).toBe('zapretDial.shadowsocksPlugin')
+    for (const plugin of ['obfs-local', 'v2ray-plugin']) {
+      const withPlugin = { ...shadowsocks, plugin }
+      expect(zapretOutboundConflict(withPlugin)).toBeUndefined()
+      expect(zapretDialScope(withPlugin)).toBe('zapretDial.outerShadowsocksPlugin')
+    }
+    expect(zapretOutboundConflict({ ...shadowsocks, plugin: 'external' })).toBe('zapretDial.shadowsocksPlugin')
   })
 })
