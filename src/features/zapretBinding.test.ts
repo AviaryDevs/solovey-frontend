@@ -97,6 +97,12 @@ describe('Zapret Dial Options', () => {
       expect(zapretOutboundConflict({ ...endpoint, type, transport: { path: '/socket' } })).toBe('zapretDial.variableTransport')
     }
     expect(zapretDialScope({ ...endpoint, type: 'tuic', network: 'tcp' })).toBe('zapretDial.outerProxyQUIC')
+    const trustTunnel = { ...endpoint, type: 'trusttunnel' }
+    expect(isZapretSocketOwner(trustTunnel.type)).toBe(true)
+    expect(zapretDialScope({ ...trustTunnel, network: 'udp' })).toBe('zapretDial.outerProxyTCP')
+    expect(zapretDialScope({ ...trustTunnel, quic: true, network: 'tcp' })).toBe('zapretDial.outerProxyQUIC')
+    expect(zapretOutboundConflict({ ...trustTunnel, server_port: undefined })).toBe('zapretDial.fixedEndpoint')
+    expect(zapretOutboundConflict({ ...trustTunnel, detour: 'underlay' })).toBe('zapretDial.detoured')
     const socks = { ...endpoint, type: 'socks', network: 'tcp' }
     expect(zapretOutboundConflict(socks)).toBe('zapretDial.socksRelay')
     expect(zapretDialScope(socks)).toBeUndefined()
