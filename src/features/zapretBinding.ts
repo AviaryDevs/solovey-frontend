@@ -88,7 +88,7 @@ function enabledOption(value: unknown): boolean {
   return typeof value === 'object' && value !== null && 'enabled' in value && value.enabled === true
 }
 
-function outerSocket(dial: Record<string, unknown>): { network: 'tcp' | 'quic' | 'tcp+udp' } | { conflict: ZapretOutboundConflict } {
+function outerSocket(dial: Record<string, unknown>): { network: 'tcp' | 'quic' | 'tcp+udp' | 'shadowsocks-plugin' } | { conflict: ZapretOutboundConflict } {
   const uot = dial.udp_over_tcp === true || enabledOption(dial.udp_over_tcp)
   switch (dial.type) {
     case 'hysteria': return { network: 'quic' }
@@ -112,6 +112,7 @@ function outerSocket(dial: Record<string, unknown>): { network: 'tcp' | 'quic' |
         ((dial.version == null || dial.version === '' || dial.version === '5') && uot)) return { network: 'tcp' }
       return { conflict: 'zapretDial.socksRelay' }
     case 'shadowsocks':
+      if (dial.plugin === 'obfs-local' || dial.plugin === 'v2ray-plugin') return { network: 'shadowsocks-plugin' }
       if (dial.plugin) return { conflict: 'zapretDial.shadowsocksPlugin' }
       return { network: uot || enabledOption(dial.multiplex) ? 'tcp' : 'tcp+udp' }
     default: return { network: 'tcp' }
@@ -131,6 +132,7 @@ export function zapretDialScope(dial: Record<string, unknown>): string | undefin
     case 'tcp': return 'zapretDial.outerProxyTCP'
     case 'quic': return 'zapretDial.outerProxyQUIC'
     case 'tcp+udp': return 'zapretDial.outerProxyTCPUDP'
+    case 'shadowsocks-plugin': return 'zapretDial.outerShadowsocksPlugin'
   }
 }
 
