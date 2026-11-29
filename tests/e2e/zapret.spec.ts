@@ -63,17 +63,20 @@ for (const mode of ['classic', 'nexus']) {
     const vless = 'qualified-vless-tcp'
     const tuic = 'qualified-tuic-udp'
     const socks = 'negotiated-socks5-relay'
+    const mieru = 'qualified-mieru-ranges'
+    const sudoku = 'qualified-sudoku-tcp'
     const strategy = 'outer-strategy'
+    const credential = { intent: 'replace', value: 'editor-fixture' }
     let enabled = false
     let ready = true
     let httpMark = '0x000'
     await page.route(/\/api\/load(?:\?|$)/, async route => {
       const response = await route.fetch()
       const body = await response.json()
-      // The Backend browser fixture omits QUIC. The installed provider tests
-      // cover the Hysteria and TUIC sockets. Exercise their editor states here.
+      // Supply capabilities missing from the browser fixture's Core build.
+      // Installed provider tests cover the sockets separately.
       for (const fact of body.obj?.capabilities?.facts ?? []) {
-        if (fact.category === 'outbounds' && ['hysteria', 'hysteria2', 'tuic'].includes(fact.type)) {
+        if (fact.category === 'outbounds' && ['hysteria', 'hysteria2', 'tuic', 'mieru', 'sudoku'].includes(fact.type)) {
           Object.assign(fact, { registered: true, compiled: true, available: true })
         }
       }
@@ -93,6 +96,10 @@ for (const mode of ['classic', 'nexus']) {
           up_mbps: 20, down_mbps: 30, auth_str: 'fixture-auth', obfs: 'fixture-xplus', tls: { enabled: true } },
         { id: 98_009, tag: hop1, type: 'hysteria', server: '203.0.113.2', server_ports: '19452:19455', hop_interval: '1s',
           up_mbps: 20, down_mbps: 30, auth_str: 'fixture-auth', obfs: 'fixture-xplus', tls: { enabled: true } },
+        { id: 98_010, tag: mieru, type: 'mieru', server: '203.0.113.2', server_ports: ['19460-19462'],
+          transport: 'UDP', username: 'fixture-user', password: credential },
+        { id: 98_011, tag: sudoku, type: 'sudoku', server: '203.0.113.2', server_port: 19463,
+          http_mask: { enabled: true, mode: 'ws' }, key: credential },
       )
       await route.fulfill({ response, json: body })
     })
@@ -179,6 +186,20 @@ for (const mode of ['classic', 'nexus']) {
       await editor.getByRole('button', { name: 'Save', exact: true }).click()
       await expect.poll(() => saves.at(-1)).toMatchObject({ tag, server_port: port, zapret: { outboundRef: tag, strategyRef: strategy, enabled: true } })
       if (tag === vless) expect(saves.at(-1)).not.toHaveProperty('transport')
+    }
+    for (const [tag, scope, native] of [
+      [mieru, /^Outer UDP\. The strategy must cover/, { transport: 'UDP', server_ports: ['19460-19462'], password: credential }],
+      [sudoku, /^Outer TCP only/, { server_port: 19463, http_mask: { enabled: true, mode: 'ws' }, key: credential }],
+    ] as const) {
+      await edit(tag)
+      await expect(toggle).toBeEnabled()
+      await expect(editor.getByText(scope)).toBeVisible()
+      await toggle.check()
+      await editor.getByRole('combobox', { name: 'Zapret strategy', exact: true }).press('Enter')
+      await page.getByRole('option', { name: 'Outer strategy', exact: true }).click()
+      await editor.getByRole('button', { name: 'Save', exact: true }).click()
+      await expect.poll(() => saves.at(-1)).toMatchObject({ tag, ...native, zapret: { outboundRef: tag, strategyRef: strategy, enabled: true } })
+      if (tag === mieru) expect(saves.at(-1)).not.toHaveProperty('server_port')
     }
     await edit(socks)
     await expect(toggle).toBeDisabled()
