@@ -69,6 +69,10 @@ describe('Zapret Dial Options', () => {
     }
     expect(zapretOutboundConflict({ ...hy2, server_port: undefined, server_ports: [] })).toBe('zapretDial.fixedEndpoint')
     expect(zapretOutboundConflict({ ...hy2, realm: {} })).toBe('zapretDial.realm')
+    const hy1 = { ...http, type: 'hysteria', obfs: 'fixture' }
+    expect(zapretDialScope(hy1)).toBe('zapretDial.outerQUIC')
+    expect(zapretDialScope({ ...hy1, server_port: undefined, server_ports: '443:445' })).toBe('zapretDial.outerQUICHopping')
+    expect(zapretOutboundConflict({ ...hy1, server_port: undefined })).toBe('zapretDial.fixedEndpoint')
     expect(zapretOutboundConflict({ ...http, server_port: '' })).toBe('zapretDial.fixedEndpoint')
     for (const type of ['selector', 'urltest', 'failover', 'wireguard', undefined]) expect(isZapretSocketOwner(type)).toBe(false)
     expect(Object.keys(ru.zapretDial).sort()).toEqual(Object.keys(en.zapretDial).sort())
