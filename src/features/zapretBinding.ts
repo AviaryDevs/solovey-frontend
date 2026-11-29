@@ -34,7 +34,7 @@ export function isZapretDNSTransport(type: unknown): boolean {
   return type === 'tcp' || type === 'udp' || type === 'https' || type === 'tls' || type === 'quic' || type === 'h3'
 }
 
-const socketOwners = ['direct', 'http', 'hysteria', 'hysteria2', 'tuic', 'vless', 'vmess', 'trojan', 'anytls', 'shadowtls', 'ssh', 'socks', 'shadowsocks', 'snell'] as const
+const socketOwners = ['direct', 'http', 'hysteria', 'hysteria2', 'tuic', 'vless', 'vmess', 'trojan', 'anytls', 'shadowtls', 'ssh', 'socks', 'shadowsocks', 'snell', 'trusttunnel'] as const
 
 export function isZapretSocketOwner(type: unknown): type is (typeof socketOwners)[number] {
   return socketOwners.some(owner => owner === type)
@@ -96,6 +96,7 @@ function outerSocket(dial: Record<string, unknown>): { network: 'tcp' | 'quic' |
       if (dial.realm != null) return { conflict: 'zapretDial.realm' }
       return { network: 'quic' }
     case 'tuic': return { network: 'quic' }
+    case 'trusttunnel': return { network: dial.quic === true ? 'quic' : 'tcp' }
     case 'vless': case 'vmess': case 'trojan': {
       // The editor uses an empty object for native TCP and omits it on save.
       if (dial.transport == null || isNativeTCPTransportDraft(dial.transport)) return { network: 'tcp' }
