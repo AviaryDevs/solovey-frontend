@@ -83,6 +83,22 @@ describe('Zapret Dial Options', () => {
     for (const type of ['local', 'hosts', 'fakeip', 'resolved', undefined]) expect(isZapretDNSTransport(type)).toBe(false)
   })
 
+  it('projects Mieru port scopes and the fixed Sudoku TCP endpoint', () => {
+    const endpoint = { server: 'proxy.example.test', server_port: 443 }
+    const mieru = { ...endpoint, type: 'mieru' }
+    expect(zapretOutboundConflict(mieru)).toBe('zapretDial.mieruTransport')
+    expect(zapretDialScope({ ...mieru, transport: 'TCP' })).toBe('zapretDial.outerMieruTCP')
+    const ranged = { ...mieru, transport: 'UDP', server_ports: ['444-446'] }
+    expect(zapretDialScope(ranged)).toBe('zapretDial.outerMieruUDP')
+    expect(zapretDialScope({ ...ranged, server_port: undefined, server_ports: '444-446' })).toBe('zapretDial.outerMieruUDP')
+    expect(zapretOutboundConflict({ ...ranged, server_port: undefined, server_ports: [] })).toBe('zapretDial.fixedEndpoint')
+    expect(zapretOutboundConflict({ ...ranged, detour: 'underlay' })).toBe('zapretDial.detoured')
+    const sudoku = { ...endpoint, type: 'sudoku', http_mask: { enabled: true, mode: 'ws' } }
+    expect(zapretDialScope(sudoku)).toBe('zapretDial.outerProxyTCP')
+    expect(zapretOutboundConflict({ ...sudoku, server_port: undefined })).toBe('zapretDial.fixedEndpoint')
+    expect(zapretOutboundConflict({ ...sudoku, detour: 'underlay' })).toBe('zapretDial.detoured')
+  })
+
   it('projects the actual outer network, not the logical proxy network', () => {
     const endpoint = { server: 'proxy.example.test', server_port: 443 }
     for (const type of ['vless', 'vmess', 'trojan', 'anytls', 'shadowtls', 'ssh', 'snell']) {
