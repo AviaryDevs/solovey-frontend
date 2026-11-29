@@ -34,7 +34,7 @@ export function isZapretDNSTransport(type: unknown): boolean {
   return type === 'tcp' || type === 'udp' || type === 'https' || type === 'tls' || type === 'quic' || type === 'h3'
 }
 
-const socketOwners = ['direct', 'http', 'hysteria2', 'tuic', 'vless', 'vmess', 'trojan', 'anytls', 'shadowtls', 'ssh', 'socks', 'shadowsocks', 'snell'] as const
+const socketOwners = ['direct', 'http', 'hysteria', 'hysteria2', 'tuic', 'vless', 'vmess', 'trojan', 'anytls', 'shadowtls', 'ssh', 'socks', 'shadowsocks', 'snell'] as const
 
 export function isZapretSocketOwner(type: unknown): type is (typeof socketOwners)[number] {
   return socketOwners.some(owner => owner === type)
@@ -91,6 +91,7 @@ function enabledOption(value: unknown): boolean {
 function outerSocket(dial: Record<string, unknown>): { network: 'tcp' | 'quic' | 'tcp+udp' } | { conflict: ZapretOutboundConflict } {
   const uot = dial.udp_over_tcp === true || enabledOption(dial.udp_over_tcp)
   switch (dial.type) {
+    case 'hysteria': return { network: 'quic' }
     case 'hysteria2':
       if (dial.realm != null) return { conflict: 'zapretDial.realm' }
       return { network: 'quic' }
@@ -120,7 +121,9 @@ export function zapretDialScope(dial: Record<string, unknown>): string | undefin
   if (zapretOutboundConflict(dial)) return
   if (dial.type === 'direct') return 'zapretDial.scope'
   if (dial.type === 'http') return 'zapretDial.outerTCP'
-  if (dial.type === 'hysteria2') return hasServerPortRanges(dial.server_ports) ? 'zapretDial.outerQUICHopping' : 'zapretDial.outerQUIC'
+  if (dial.type === 'hysteria' || dial.type === 'hysteria2') {
+    return hasServerPortRanges(dial.server_ports) ? 'zapretDial.outerQUICHopping' : 'zapretDial.outerQUIC'
+  }
   const socket = outerSocket(dial)
   if ('conflict' in socket) return
   switch (socket.network) {
@@ -147,7 +150,7 @@ export function zapretOutboundConflict(dial: Record<string, unknown>): ZapretOut
     if ('conflict' in socket) return socket.conflict
     const port = typeof dial.server_port === 'number' || typeof dial.server_port === 'string' ? Number(dial.server_port) : NaN
     if (typeof dial.server !== 'string' || !dial.server.trim()) return 'zapretDial.fixedEndpoint'
-    const usesHopRanges = dial.type === 'hysteria2' && hasServerPortRanges(dial.server_ports)
+    const usesHopRanges = (dial.type === 'hysteria' || dial.type === 'hysteria2') && hasServerPortRanges(dial.server_ports)
     if (!usesHopRanges && (!Number.isInteger(port) || port < 1 || port > 65535)) return 'zapretDial.fixedEndpoint'
   }
 }

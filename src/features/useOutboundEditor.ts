@@ -153,7 +153,7 @@ export default defineComponent({
           }
         } catch { credentialInvalid = true }
       }
-      const rangeOnly = (this.outbound.type === OutTypes.Mieru || this.outbound.type === OutTypes.Hysteria2) &&
+      const rangeOnly = [OutTypes.Mieru, OutTypes.Hysteria, OutTypes.Hysteria2].includes(this.outbound.type) &&
         !this.outbound.server_port && hasServerPortRanges(this.outbound.server_ports)
       if (this.outbound.type === OutTypes.Hysteria2 && this.outbound.realm) {
         try { secretMutation(this.outbound.realm.token) } catch { credentialInvalid = true }

@@ -215,8 +215,8 @@ export interface Naive extends OutboundBasics, Dial {
 
 export interface Hysteria extends OutboundBasics, Dial, QUICTuning {
   server: string
-  server_port: number
-  server_ports?: string[]
+  server_port?: number
+  server_ports?: string | string[]
   hop_interval?: string
   up?: string
   down?: string
