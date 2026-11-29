@@ -66,6 +66,7 @@ for (const mode of ['classic', 'nexus']) {
     const strategy = 'outer-strategy'
     let enabled = false
     let ready = true
+    let httpMark = '0x000'
     await page.route(/\/api\/load(?:\?|$)/, async route => {
       const response = await route.fetch()
       const body = await response.json()
@@ -81,7 +82,7 @@ for (const mode of ['classic', 'nexus']) {
           id: 97_900 + index, tag: 'fixture-page-' + index, type: 'direct',
         })),
         { id: 98_001, tag: http, type: 'http', server: '203.0.113.2', server_port: 19080,
-          zapret: { outboundRef: http, strategyRef: strategy, enabled } },
+          routing_mark: httpMark, zapret: { outboundRef: http, strategyRef: strategy, enabled } },
         { id: 98_002, tag: hy2, type: 'hysteria2', server: '2001:db8:2::2', server_port: 19452, tls: { enabled: true } },
         { id: 98_003, tag: hop2, type: 'hysteria2', server: '2001:db8:2::2', server_ports: '19452:19455', hop_interval: '1s', tls: { enabled: true } },
         { id: 98_004, tag: selector, type: 'selector', outbounds: [http, hy2, vless, tuic], default: http },
@@ -105,7 +106,10 @@ for (const mode of ['classic', 'nexus']) {
       expect(form.get('action')).toBe('edit')
       const saved = JSON.parse(form.get('data') ?? '{}')
       saves.push(saved)
-      if (saved.tag === http) enabled = saved.zapret.enabled
+      if (saved.tag === http) {
+        enabled = saved.zapret.enabled
+        httpMark = saved.routing_mark
+      }
       await route.fulfill({ json: { success: true, msg: '', obj: {} } })
     })
     const editor = page.getByRole('dialog')
@@ -121,9 +125,17 @@ for (const mode of ['classic', 'nexus']) {
     await edit(http)
     await expect(toggle).toBeEnabled()
     await expect(editor.getByText(/Outer TCP connection to the HTTP proxy only/)).toBeVisible()
+    const routingMark = editor.getByRole('textbox', { name: 'Linux Routing Mark', exact: true })
+    await routingMark.fill('0X_40000001')
+    await expect(toggle).toBeDisabled()
+    await expect(editor.getByText(/only the bits in 0xc0000000/)).toBeVisible()
+    await routingMark.fill('020000000000')
+    await expect(routingMark).toHaveValue('020000000000')
+    await expect(editor.getByText(/Host must delegate the exact nonzero value/)).toBeVisible()
+    await expect(toggle).toBeEnabled()
     await toggle.check()
     await editor.getByRole('button', { name: 'Save', exact: true }).click()
-    await expect.poll(() => saves.at(-1)).toMatchObject({ tag: http, server_port: 19080, zapret: { outboundRef: http, strategyRef: strategy, enabled: true } })
+    await expect.poll(() => saves.at(-1)).toMatchObject({ tag: http, server_port: 19080, routing_mark: '020000000000', zapret: { outboundRef: http, strategyRef: strategy, enabled: true } })
 
     ready = false
     await edit(http)
@@ -131,7 +143,7 @@ for (const mode of ['classic', 'nexus']) {
     await expect(editor.getByText(/An existing binding can still be turned off/)).toBeVisible()
     await toggle.uncheck()
     await editor.getByRole('button', { name: 'Save', exact: true }).click()
-    await expect.poll(() => saves.at(-1)).toMatchObject({ tag: http, server_port: 19080, zapret: { outboundRef: http, strategyRef: strategy, enabled: false } })
+    await expect.poll(() => saves.at(-1)).toMatchObject({ tag: http, server_port: 19080, routing_mark: '020000000000', zapret: { outboundRef: http, strategyRef: strategy, enabled: false } })
 
     ready = true
     for (const tag of [hy1, hy2]) {

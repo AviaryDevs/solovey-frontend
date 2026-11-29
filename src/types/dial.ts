@@ -13,7 +13,7 @@ export interface Dial {
   inet6_bind_address?: string
   bind_address_no_port?: boolean
   protect_path?: string
-  routing_mark?: number
+  routing_mark?: number | string
   reuse_addr?: boolean
   netns?: string
   connect_timeout?: string

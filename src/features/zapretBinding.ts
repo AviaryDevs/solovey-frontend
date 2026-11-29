@@ -133,17 +133,26 @@ export function zapretDialScope(dial: Record<string, unknown>): string | undefin
   }
 }
 
+const zapretRoutingMarkMask = 0xc0000000
+const coreRoutingMark = /^(?:[1-9](?:_?\d)*|0(?:_?[0-7])*|0[xX]_?[0-9a-fA-F](?:_?[0-9a-fA-F])*|0[bB]_?[01](?:_?[01])*|0[oO]_?[0-7](?:_?[0-7])*)$/
+
+function zapretAcceptsRoutingMark(value: unknown): boolean {
+  if (value === undefined) return true
+  let mark = value
+  if (typeof mark === 'string') {
+    // Match the providers' base-0 FwMark parsing, including legacy octal.
+    if (mark.trim() !== mark || !coreRoutingMark.test(mark)) return false
+    const digits = mark.replaceAll('_', '')
+    mark = Number(/^0[0-7]/.test(digits) ? '0o' + digits.slice(1) : digits)
+  }
+  return typeof mark === 'number' && Number.isInteger(mark) && ((mark & zapretRoutingMarkMask) >>> 0) === mark
+}
+
 export function zapretOutboundConflict(dial: Record<string, unknown>): ZapretOutboundConflict | undefined {
   if (!isZapretSocketOwner(dial.type)) return 'zapretDial.noSocket'
   if (dial.detour) return 'zapretDial.detoured'
   if (dial.protect_path !== undefined) return 'zapretDial.protectPathConflict'
-  // Match the zero spellings of the pinned providers' base-0 FwMark parser.
-  // Do not coerce null, an empty string, a sign, or malformed hex into zero.
-  const mark = dial.routing_mark
-  if (mark !== undefined && mark !== 0 && (typeof mark !== 'string' || mark.trim() !== mark ||
-      !/^(?:0(?:_?0)*|0[xXbBoO]_?0(?:_?0)*)$/.test(mark))) {
-    return 'zapretDial.markConflict'
-  }
+  if (!zapretAcceptsRoutingMark(dial.routing_mark)) return 'zapretDial.markConflict'
   if (dial.netns !== undefined && dial.netns !== '') return 'zapretDial.namespaceConflict'
   if (dial.type !== 'direct') {
     const socket = outerSocket(dial)

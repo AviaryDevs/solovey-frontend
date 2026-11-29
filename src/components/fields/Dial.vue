@@ -66,8 +66,10 @@
       <v-col cols="12" sm="6" md="4" v-if="optionRM">
         <v-text-field
         :label="$t('singbox.linuxRoutingMark')"
-        hide-details
-        placeholder="0x2024"
+        :hide-details="!showZapretBinding"
+        :hint="showZapretBinding ? $t('zapretDial.routingMarkHint') : undefined"
+        :persistent-hint="showZapretBinding"
+        :placeholder="showZapretBinding ? '0x40000000' : '0x2024'"
         v-model="routingMark"></v-text-field>
       </v-col>
       <v-col cols="12" sm="6" md="4" v-if="optionRA">
