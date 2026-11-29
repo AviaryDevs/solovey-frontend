@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import fs from 'node:fs/promises'
 import { csrfToken, enableComponent, login, mutationHeaders } from './helpers'
 
@@ -50,23 +50,24 @@ for (const mode of ['classic', 'nexus']) {
 }
 
 for (const mode of ['classic', 'nexus']) {
-  test(`${mode} binds proxy outer sockets without adding a Selector binding`, async ({ page }) => {
+  const http = 'qualified-http-proxy'
+  const hy1 = 'qualified-hysteria-v1'
+  const hy2 = 'qualified-hysteria2'
+  const hop1 = 'port-hopping-hysteria-v1'
+  const hop2 = 'port-hopping-hysteria2'
+  const selector = 'qualified-proxy-group'
+  const vless = 'qualified-vless-tcp'
+  const tuic = 'qualified-tuic-udp'
+  const socks = 'negotiated-socks5-relay'
+  const mieru = 'qualified-mieru-ranges'
+  const sudoku = 'qualified-sudoku-tcp'
+  const strategy = 'outer-strategy'
+  const credential = { intent: 'replace', value: 'editor-fixture' }
+
+  const setupOuterSocketEditor = async (page: Page) => {
     await page.addInitScript(layout => window.localStorage.setItem('sui:ui:mode', layout), mode)
     await login(page)
     await enableComponent(page, 'zapret')
-    const http = 'qualified-http-proxy'
-    const hy1 = 'qualified-hysteria-v1'
-    const hy2 = 'qualified-hysteria2'
-    const hop1 = 'port-hopping-hysteria-v1'
-    const hop2 = 'port-hopping-hysteria2'
-    const selector = 'qualified-proxy-group'
-    const vless = 'qualified-vless-tcp'
-    const tuic = 'qualified-tuic-udp'
-    const socks = 'negotiated-socks5-relay'
-    const mieru = 'qualified-mieru-ranges'
-    const sudoku = 'qualified-sudoku-tcp'
-    const strategy = 'outer-strategy'
-    const credential = { intent: 'replace', value: 'editor-fixture' }
     let enabled = false
     let ready = true
     let httpMark = '0x000'
@@ -127,8 +128,16 @@ for (const mode of ['classic', 'nexus']) {
       const row = (mode === 'classic' ? page.locator('.outbounds__card') : page.getByRole('row'))
         .filter({ has: page.getByText(tag, { exact: true }) })
       await row.getByRole('button', { name: 'Edit', exact: true }).click()
+      await expect(editor.getByRole('textbox', { name: 'Tag', exact: true })).toHaveValue(tag)
     }
+    const setReady = (value: boolean) => {
+      ready = value
+    }
+    return { editor, toggle, edit, saves, setReady }
+  }
 
+  test(`${mode} binds a fixed HTTP proxy while preserving SOCKS relay and Selector restrictions`, async ({ page }) => {
+    const { editor, toggle, edit, saves, setReady } = await setupOuterSocketEditor(page)
     await edit(http)
     await expect(toggle).toBeEnabled()
     await expect(editor.getByText(/Outer TCP connection to the HTTP proxy only/)).toBeVisible()
@@ -144,7 +153,7 @@ for (const mode of ['classic', 'nexus']) {
     await editor.getByRole('button', { name: 'Save', exact: true }).click()
     await expect.poll(() => saves.at(-1)).toMatchObject({ tag: http, server_port: 19080, routing_mark: '020000000000', zapret: { outboundRef: http, strategyRef: strategy, enabled: true } })
 
-    ready = false
+    setReady(false)
     await edit(http)
     await expect(toggle).toBeChecked()
     await expect(editor.getByText(/An existing binding can still be turned off/)).toBeVisible()
@@ -152,7 +161,17 @@ for (const mode of ['classic', 'nexus']) {
     await editor.getByRole('button', { name: 'Save', exact: true }).click()
     await expect.poll(() => saves.at(-1)).toMatchObject({ tag: http, server_port: 19080, routing_mark: '020000000000', zapret: { outboundRef: http, strategyRef: strategy, enabled: false } })
 
-    ready = true
+    setReady(true)
+    await edit(socks)
+    await expect(toggle).toBeDisabled()
+    await expect(editor.getByText(/SOCKS5 can negotiate a separate UDP relay/)).toBeVisible()
+    await edit(selector)
+    await expect(toggle).toHaveCount(0)
+    await expect(editor.getByText(/depends on the live group selection/)).toBeVisible()
+  })
+
+  test(`${mode} binds fixed and hopping Hysteria, VLESS and TUIC outer sockets`, async ({ page }) => {
+    const { editor, toggle, edit, saves } = await setupOuterSocketEditor(page)
     for (const tag of [hy1, hy2]) {
       await edit(tag)
       await expect(toggle).toBeEnabled()
@@ -187,6 +206,10 @@ for (const mode of ['classic', 'nexus']) {
       await expect.poll(() => saves.at(-1)).toMatchObject({ tag, server_port: port, zapret: { outboundRef: tag, strategyRef: strategy, enabled: true } })
       if (tag === vless) expect(saves.at(-1)).not.toHaveProperty('transport')
     }
+  })
+
+  test(`${mode} binds Mieru and Sudoku outer sockets and preserves their native settings`, async ({ page }) => {
+    const { editor, toggle, edit, saves } = await setupOuterSocketEditor(page)
     for (const [tag, scope, native] of [
       [mieru, /^Outer UDP\. The strategy must cover/, { transport: 'UDP', server_ports: ['19460-19462'], password: credential }],
       [sudoku, /^Outer TCP only/, { server_port: 19463, http_mask: { enabled: true, mode: 'ws' }, key: credential }],
@@ -201,12 +224,6 @@ for (const mode of ['classic', 'nexus']) {
       await expect.poll(() => saves.at(-1)).toMatchObject({ tag, ...native, zapret: { outboundRef: tag, strategyRef: strategy, enabled: true } })
       if (tag === mieru) expect(saves.at(-1)).not.toHaveProperty('server_port')
     }
-    await edit(socks)
-    await expect(toggle).toBeDisabled()
-    await expect(editor.getByText(/SOCKS5 can negotiate a separate UDP relay/)).toBeVisible()
-    await edit(selector)
-    await expect(toggle).toHaveCount(0)
-    await expect(editor.getByText(/depends on the live group selection/)).toBeVisible()
   })
 
   test(`${mode} preserves Direct source binds and exposes plain DNS detours`, async ({ page }) => {
