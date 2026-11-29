@@ -77,6 +77,9 @@ for (const mode of ['classic', 'nexus']) {
         }
       }
       if (Array.isArray(body.obj?.outbounds)) body.obj.outbounds.push(
+        ...Array.from({ length: mode === 'nexus' ? 11 : 0 }, (_, index) => ({
+          id: 97_900 + index, tag: 'fixture-page-' + index, type: 'direct',
+        })),
         { id: 98_001, tag: http, type: 'http', server: '203.0.113.2', server_port: 19080,
           zapret: { outboundRef: http, strategyRef: strategy, enabled } },
         { id: 98_002, tag: hy2, type: 'hysteria2', server: '2001:db8:2::2', server_port: 19452, tls: { enabled: true } },
@@ -109,6 +112,7 @@ for (const mode of ['classic', 'nexus']) {
     const toggle = editor.getByLabel('Zapret', { exact: true })
     const edit = async (tag: string) => {
       await page.goto('outbounds')
+      if (mode === 'nexus') await page.getByRole('textbox', { name: 'Search', exact: true }).fill(tag)
       const row = (mode === 'classic' ? page.locator('.outbounds__card') : page.getByRole('row'))
         .filter({ has: page.getByText(tag, { exact: true }) })
       await row.getByRole('button', { name: 'Edit', exact: true }).click()
