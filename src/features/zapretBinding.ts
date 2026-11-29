@@ -12,7 +12,7 @@ export interface ZapretBinding {
 export type ZapretOutboundConflict = 'zapretDial.detoured' | 'zapretDial.markConflict' | 'zapretDial.namespaceConflict' |
   'zapretDial.protectPathConflict' | 'zapretDial.realm' |
   'zapretDial.fixedEndpoint' | 'zapretDial.noSocket' |
-  'zapretDial.variableTransport' | 'zapretDial.socksRelay' | 'zapretDial.shadowsocksPlugin'
+  'zapretDial.variableTransport' | 'zapretDial.socksRelay' | 'zapretDial.shadowsocksPlugin' | 'zapretDial.mieruTransport'
 
 export interface ZapretCatalogSummary {
   ready: boolean
@@ -34,7 +34,7 @@ export function isZapretDNSTransport(type: unknown): boolean {
   return type === 'tcp' || type === 'udp' || type === 'https' || type === 'tls' || type === 'quic' || type === 'h3'
 }
 
-const socketOwners = ['direct', 'http', 'hysteria', 'hysteria2', 'tuic', 'vless', 'vmess', 'trojan', 'anytls', 'shadowtls', 'ssh', 'socks', 'shadowsocks', 'snell', 'trusttunnel'] as const
+const socketOwners = ['direct', 'http', 'hysteria', 'hysteria2', 'tuic', 'vless', 'vmess', 'trojan', 'anytls', 'shadowtls', 'ssh', 'socks', 'shadowsocks', 'snell', 'trusttunnel', 'mieru', 'sudoku'] as const
 
 export function isZapretSocketOwner(type: unknown): type is (typeof socketOwners)[number] {
   return socketOwners.some(owner => owner === type)
@@ -88,7 +88,7 @@ function enabledOption(value: unknown): boolean {
   return typeof value === 'object' && value !== null && 'enabled' in value && value.enabled === true
 }
 
-function outerSocket(dial: Record<string, unknown>): { network: 'tcp' | 'quic' | 'tcp+udp' | 'shadowsocks-plugin' } | { conflict: ZapretOutboundConflict } {
+function outerSocket(dial: Record<string, unknown>): { network: 'tcp' | 'quic' | 'tcp+udp' | 'shadowsocks-plugin' | 'mieru-tcp' | 'mieru-udp' } | { conflict: ZapretOutboundConflict } {
   const uot = dial.udp_over_tcp === true || enabledOption(dial.udp_over_tcp)
   switch (dial.type) {
     case 'hysteria': return { network: 'quic' }
@@ -97,6 +97,10 @@ function outerSocket(dial: Record<string, unknown>): { network: 'tcp' | 'quic' |
       return { network: 'quic' }
     case 'tuic': return { network: 'quic' }
     case 'trusttunnel': return { network: dial.quic === true ? 'quic' : 'tcp' }
+    case 'mieru':
+      if (dial.transport === 'TCP') return { network: 'mieru-tcp' }
+      if (dial.transport === 'UDP') return { network: 'mieru-udp' }
+      return { conflict: 'zapretDial.mieruTransport' }
     case 'vless': case 'vmess': case 'trojan': {
       // The editor uses an empty object for native TCP and omits it on save.
       if (dial.transport == null || isNativeTCPTransportDraft(dial.transport)) return { network: 'tcp' }
@@ -133,6 +137,8 @@ export function zapretDialScope(dial: Record<string, unknown>): string | undefin
     case 'quic': return 'zapretDial.outerProxyQUIC'
     case 'tcp+udp': return 'zapretDial.outerProxyTCPUDP'
     case 'shadowsocks-plugin': return 'zapretDial.outerShadowsocksPlugin'
+    case 'mieru-tcp': return 'zapretDial.outerMieruTCP'
+    case 'mieru-udp': return 'zapretDial.outerMieruUDP'
   }
 }
 
@@ -162,7 +168,7 @@ export function zapretOutboundConflict(dial: Record<string, unknown>): ZapretOut
     if ('conflict' in socket) return socket.conflict
     const port = typeof dial.server_port === 'number' || typeof dial.server_port === 'string' ? Number(dial.server_port) : NaN
     if (typeof dial.server !== 'string' || !dial.server.trim()) return 'zapretDial.fixedEndpoint'
-    const usesHopRanges = (dial.type === 'hysteria' || dial.type === 'hysteria2') && hasServerPortRanges(dial.server_ports)
-    if (!usesHopRanges && (!Number.isInteger(port) || port < 1 || port > 65535)) return 'zapretDial.fixedEndpoint'
+    const usesRanges = (dial.type === 'hysteria' || dial.type === 'hysteria2' || dial.type === 'mieru') && hasServerPortRanges(dial.server_ports)
+    if (!usesRanges && (!Number.isInteger(port) || port < 1 || port > 65535)) return 'zapretDial.fixedEndpoint'
   }
 }
