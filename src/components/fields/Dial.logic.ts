@@ -93,13 +93,13 @@ export default defineComponent({
       get() { return this.$props.dial.routing_mark?.toString() ?? '' },
       set(newValue:string) {
         const trimmed = (newValue ?? '').toString().trim()
-        if (trimmed.length == 0 || trimmed == '0' || trimmed == '0x0') delete this.$props.dial.routing_mark
-        else if (trimmed.startsWith('0x')) this.$props.dial.routing_mark = trimmed
-        else {
-          const parsed = Number(trimmed)
-          if (Number.isFinite(parsed) && parsed > 0) this.$props.dial.routing_mark = parsed
-          else delete this.$props.dial.routing_mark
+        if (trimmed === '' || trimmed === '0' || trimmed === '0x0') {
+          delete this.$props.dial.routing_mark
+          return
         }
+        // A leading zero, base prefix or underscore has meaning in FwMark.
+        const decimal = /^[1-9]\d*$/.test(trimmed) ? Number(trimmed) : NaN
+        this.$props.dial.routing_mark = Number.isSafeInteger(decimal) ? decimal : trimmed
       }
     },
     fallbackDelayMs: {

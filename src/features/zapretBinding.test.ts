@@ -38,10 +38,10 @@ describe('Zapret Dial Options', () => {
   it('does not erase conflicting explicit dial intent', () => {
     expect(zapretOutboundConflict({ type: 'direct', detour: '' })).toBeUndefined()
     expect(zapretOutboundConflict({ type: 'direct', detour: 'proxy' })).toBe('zapretDial.detoured')
-    for (const mark of [0, '0', '0x000', '0O_00', '0b_0', '0_0']) {
+    for (const mark of [0, '0', '0x000', '0O_00', '0b_0', '0_0', 1073741824, '0x4000_0000', '020000000000', '0X_C0000000']) {
       expect(zapretOutboundConflict({ type: 'direct', routing_mark: mark, netns: '' })).toBeUndefined()
     }
-    for (const mark of [1, '0x1', '0x', '0_', '00e0', null, '', false, ' 0', '+0', '0\n']) {
+    for (const mark of [1, 4294967296, '0x40000001', '0x1', '0x', '0_', '00e0', null, '', false, ' 0', '+0', '0\n']) {
       expect(zapretOutboundConflict({ type: 'direct', routing_mark: mark })).toBe('zapretDial.markConflict')
     }
     expect(zapretOutboundConflict({ type: 'direct', netns: 'separate' })).toBe('zapretDial.namespaceConflict')
