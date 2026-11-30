@@ -1,4 +1,4 @@
-﻿import { computed, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { actionDnsRuleKeys, createDnsServer, dnsRule, type DnsServer } from '@/types/dns'
 import type { DnsServerAddActionContext, DnsServerProposal } from '@/componentSystem/dnsServers'
 import { inspectDnsServerProposal, nextDnsServerProposalTag } from '@/features/dnsServerProposals'
@@ -77,10 +77,12 @@ export const useDnsPage = () => {
     visible: false,
     index: -1,
     data: "",
+    catalogProposal: false,
   })
 
   const showDnsModal = (index: number) => {
     if (index === -1 && !canCreate()) return
+    dnsModal.value.catalogProposal = false
     dnsModal.value.index = index
     dnsModal.value.data = index == -1 ? '' : JSON.stringify(dns.value.servers[index])
     dnsModal.value.visible = true
@@ -102,6 +104,7 @@ export const useDnsPage = () => {
         visible: true,
         index: -1,
         data: JSON.stringify(createDnsServer<DnsServer>(proposal.type, { ...proposal, tag })),
+        catalogProposal: true,
       }
       return true
     },

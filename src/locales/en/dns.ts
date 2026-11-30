@@ -17,6 +17,8 @@ export default {
     "firstServer": "First Server",
     "cacheCapacity": "Cache Capacity",
     "sdnsStamp": "DNSCrypt stamp",
+    "catalogBootstrapRequired": "Choose a Domain Resolver to look up this server’s hostname, or select an outbound that can resolve it.",
+    "catalogBootstrapNoServers": "Add an IP-based DNS server to use as a Domain Resolver, or select an outbound that can resolve this hostname.",
     "unverifiedTLS": "The resolver's certificate will not be verified. An impostor could read DNS queries or change responses.",
     "sdnsStampHint": "An sdns:// DNSCrypt resolver stamp. Other stamp protocols are unavailable in this transport.",
     "fallbackServers": "DNS servers",

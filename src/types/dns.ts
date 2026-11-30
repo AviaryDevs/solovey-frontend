@@ -33,6 +33,25 @@ export const DnsTypes = {
 
 export type DnsType = typeof DnsTypes[keyof typeof DnsTypes]
 
+/** Whether a remote DNS address names a host rather than an IP literal. */
+export function isNamedDnsServer(address: unknown): boolean {
+  if (typeof address !== 'string' || !address) return false
+  const ipv4 = address.split('.')
+  if (ipv4.length === 4 && ipv4.every(part => /^(0|[1-9]\d{0,2})$/.test(part) && Number(part) <= 255)) return false
+  if (address.includes(':')) {
+    const bare = address.replace(/^\[(.*)\]$/, '$1')
+    const zone = bare.lastIndexOf('%')
+    const literal = zone > 0 && zone < bare.length - 1 ? bare.slice(0, zone) : bare
+    if (!/^[\da-f:.]+$/i.test(literal)) return true
+    try {
+      if (new URL(`http://[${literal}]/`).hostname.startsWith('[')) return false
+    } catch {
+      // The Core treats a nonempty address that is not an IP literal as a name.
+    }
+  }
+  return true
+}
+
 type InterfaceMap = {
   [Key in keyof typeof DnsTypes]: {
     type: string

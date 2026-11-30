@@ -16,6 +16,8 @@ export default {
     "server": "Сервер",
     "firstServer": "Первый сервер",
     "cacheCapacity": "Вместимость кэша",
+    "catalogBootstrapRequired": "Выберите DNS-сервер для разрешения имени этого сервера или исходящее подключение, которое может разрешить это имя.",
+    "catalogBootstrapNoServers": "Добавьте DNS-сервер по IP для разрешения этого имени или выберите исходящее подключение, которое может его разрешить.",
     "sdnsStamp": "DNSCrypt stamp",
     "unverifiedTLS": "Сертификат DNS-сервера не проверяется. При подмене сервера DNS-запросы можно прочитать, а ответы изменить.",
     "sdnsStampHint": "Stamp sdns:// для DNSCrypt resolver. Другие протоколы stamp недоступны в этом транспорте.",

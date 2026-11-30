@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { csrfToken, enableComponent, login, mutationHeaders } from './helpers'
 
 const manualAdd = 'Add Dns Server'
@@ -34,7 +34,12 @@ async function openProvider(page: Page, provider: string) {
   return { dialog, card }
 }
 
-async function stage(page: Page, provider: string, selection: string, expected: { server?: string; port?: number; sni?: string; stamp?: boolean }) {
+async function selectOption(page: Page, editor: Locator, label: string, option: string) {
+  await editor.getByRole('combobox', { name: label, exact: true }).press('Enter')
+  await page.getByRole('option', { name: option, exact: true }).click()
+}
+
+async function stage(page: Page, provider: string, selection: string, expected: { server?: string; port?: number; sni?: string; stamp?: boolean; bootstrap?: string }) {
   const { dialog, card } = await openProvider(page, provider)
   await card.getByRole('button', { name: selection, exact: true }).click()
   await expect(dialog).toBeHidden()
@@ -43,7 +48,16 @@ async function stage(page: Page, provider: string, selection: string, expected: 
   if (expected.port) await expect(editor.getByRole('spinbutton', { name: 'Port', exact: true })).toHaveValue(String(expected.port))
   if (expected.sni) await expect(editor.getByRole('textbox', { name: 'SNI', exact: true })).toHaveValue(expected.sni)
   if (expected.stamp) await expect(editor.getByRole('textbox', { name: 'DNSCrypt stamp', exact: true })).toHaveValue(/^sdns:\/\//)
-  await editor.getByRole('button', { name: 'Save', exact: true }).click()
+  const save = editor.getByRole('button', { name: 'Save', exact: true })
+  if (expected.bootstrap) {
+    await expect(editor.getByText('Choose a Domain Resolver', { exact: false })).toBeVisible()
+    await expect(save).toBeDisabled()
+    await selectOption(page, editor, 'Domain Resolver', 'Recommended')
+    await expect(save).toBeDisabled()
+    await selectOption(page, editor, 'Server', expected.bootstrap)
+    await expect(save).toBeEnabled()
+  }
+  await save.click()
   await expect(editor).toBeHidden()
 }
 
@@ -75,20 +89,24 @@ for (const mode of ['classic', 'nexus']) {
       await page.goto('dns')
       const before = await storedConfig(page)
       const expected: Array<Partial<Server>> = []
+      const bootstrap = seed.dns!.final!
       if (mode === 'classic') {
         await stage(page, 'Cloudflare', 'Review UDP 1.0.0.1:53', { server: '1.0.0.1', port: 53 })
         await stage(page, 'Cloudflare', 'Review TCP [2606:4700:4700::1001]:53', { server: '2606:4700:4700::1001', port: 53 })
-        expected.push({ type: 'udp', server: '1.0.0.1', server_port: 53 }, { type: 'tcp', server: '2606:4700:4700::1001', server_port: 53 })
+        await stage(page, 'Cloudflare', 'Review DoT cloudflare-dns.com:853', { server: 'cloudflare-dns.com', port: 853, sni: 'cloudflare-dns.com', bootstrap })
+        expected.push(
+          { type: 'udp', server: '1.0.0.1', server_port: 53 },
+          { type: 'tcp', server: '2606:4700:4700::1001', server_port: 53 },
+          { type: 'tls', server: 'cloudflare-dns.com', tls: { server_name: 'cloudflare-dns.com' }, domain_resolver: bootstrap },
+        )
       } else {
-        await stage(page, 'Cloudflare', 'Review DoT cloudflare-dns.com:853', { server: 'cloudflare-dns.com', port: 853, sni: 'cloudflare-dns.com' })
-        await stage(page, 'Control D Без рекламы', 'Review DoH https://freedns.controld.com/p2', { server: 'freedns.controld.com', port: 443, sni: 'freedns.controld.com' })
+        await stage(page, 'Control D Без рекламы', 'Review DoH https://freedns.controld.com/p2', { server: 'freedns.controld.com', port: 443, sni: 'freedns.controld.com', bootstrap })
         const { dialog, card } = await openProvider(page, 'Cloudflare')
         await expect(card.getByText('The same endpoint has different settings in existing-doh.')).toBeVisible()
         await dialog.getByRole('button', { name: 'Close', exact: true }).click()
         await stage(page, 'Cloudflare', 'Review DoH 1.0.0.1:443', { server: '1.0.0.1', port: 443, sni: 'cloudflare-dns.com' })
         expected.push(
-          { type: 'tls', server: 'cloudflare-dns.com', tls: { server_name: 'cloudflare-dns.com' } },
-          { type: 'https', server: 'freedns.controld.com', path: '/p2', tls: { server_name: 'freedns.controld.com' } },
+          { type: 'https', server: 'freedns.controld.com', path: '/p2', tls: { server_name: 'freedns.controld.com' }, domain_resolver: bootstrap },
           { type: 'https', server: '1.0.0.1', path: '/dns-query', tls: { server_name: 'cloudflare-dns.com' } },
         )
       }
@@ -106,7 +124,10 @@ for (const mode of ['classic', 'nexus']) {
       expect(after.route?.default_domain_resolver).toEqual(before.route?.default_domain_resolver)
 
       const { dialog, card } = await openProvider(page, 'Cloudflare')
-      await expect(card.getByText(/Already configured as/)).toHaveCount(2)
+      await expect(card.getByText(/Already configured as/)).toHaveCount(mode === 'classic' ? 2 : 1)
+      if (mode === 'classic') {
+        await expect(card.getByText('The same endpoint has different settings in dns-tls.')).toBeVisible()
+      }
       await dialog.getByRole('button', { name: 'Close', exact: true }).click()
       const refused = await page.request.post('api/save', {
         headers: mutationHeaders(),
@@ -133,7 +154,7 @@ test('the catalog responds to Core capability and Panel Import state', async ({ 
     await card.getByRole('button', { name: 'Review DNSCrypt 9.9.9.10:8443', exact: true }).click()
     const editor = page.getByRole('dialog').filter({ hasText: 'Add DNS Server' })
     await expect(editor.getByRole('textbox', { name: 'DNSCrypt stamp' })).toHaveValue(/^sdns:\/\//)
-    await page.keyboard.press('Escape')
+    await editor.getByRole('button', { name: 'Close', exact: true }).first().click()
     await expect(editor).toBeHidden()
   } else {
     await expect(card.getByRole('button', { name: 'Review DNSCrypt 9.9.9.10:8443', exact: true })).toBeDisabled()

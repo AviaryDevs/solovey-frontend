@@ -5,7 +5,7 @@ import ZapretEgressStatus from '@/components/fields/ZapretEgressStatus.vue'
 import { hasZapretComponent, isZapretDNSTransport, isZapretSocketOwner, readZapretSummary, zapretDialScope, zapretOutboundConflict, type ZapretCatalogSummary } from '@/features/zapretBinding'
 
 export default defineComponent({
-  props: ['dial', 'mode', 'context'],
+  props: ['dial', 'mode', 'context', 'showDomainResolver', 'domainResolverTags'],
   data() {
     return {
       menu: false,

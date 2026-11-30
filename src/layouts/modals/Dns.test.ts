@@ -16,7 +16,7 @@ const renderer = createRenderer<any, any>({ createElement: () => ({}), createTex
 const apps: { unmount: () => void }[] = []
 afterEach(() => { apps.splice(0).forEach(app => app.unmount()) })
 
-function mount(data: Record<string, any>, mode: string, native = false, index = 0) {
+function mount(data: Record<string, any>, mode: string, native = false, index = 0, catalogProposal = false) {
   fixture.mode = ref(mode)
   fixture.store = reactive({ capabilities: readRuntimeCapabilities({
     schema: 'solovey-ui/entity-capabilities/v1', componentProfile: 'full', multicastInterfaces: ['fixture0'], facts: [
@@ -28,7 +28,7 @@ function mount(data: Record<string, any>, mode: string, native = false, index = 
     ],
   }), endpoints: [{ type: 'openconnect', tag: 'native-vpn' }, { type: 'openvpn-client', tag: 'native-ovpn' }, { type: 'openvpn-server', tag: 'serving-ovpn' }, { type: 'wireguard', tag: 'wg' }] })
   const saved = vi.fn()
-  const app = renderer.createApp(defineComponent({ extends: DnsEditor, render: () => h('div') }), { visible: true, data: JSON.stringify(data), index, rslvdTags: ['resolver'], serverTags: ['later-a', 'later-b', 'group'], onSave: saved })
+  const app = renderer.createApp(defineComponent({ extends: DnsEditor, render: () => h('div') }), { visible: true, data: JSON.stringify(data), index, catalogProposal, rslvdTags: ['resolver'], serverTags: ['later-a', 'later-b', 'group'], onSave: saved })
   app.config.globalProperties.$t = (key: string) => key
   app.config.warnHandler = () => {}
   apps.push(app)
@@ -52,14 +52,33 @@ describe('shared DNS editor for Classic and Nexus', () => {
   for (const mode of ['classic', 'nexus']) {
     it(`${mode} stages a catalog resolver in the normal add editor with editable DNS bootstrap`, () => {
       const source = { type: 'https', tag: 'dns-https', server: 'resolver.example', server_port: 4443, path: '/filtered/dns-query/', tls: { enabled: true, server_name: 'resolver.example' } }
-      const { vm, saved } = mount(source, mode, false, -1)
+      const { vm, saved } = mount(source, mode, false, -1, true)
       expect(vm.title).toBe('add')
       expect(vm.dnsServer).toEqual(source)
+      expect(vm.missingCatalogBootstrap).toBe(true)
+      for (const invalid of ['', source.tag, 'missing']) {
+        vm.dnsServer.domain_resolver = invalid
+        vm.save()
+      }
       expect(saved).not.toHaveBeenCalled()
-      vm.dnsServer.domain_resolver = { server: 'bootstrap' }
+      vm.dnsServer.domain_resolver = { server: 'later-a' }
       vm.save()
       expect(saved).toHaveBeenCalledOnce()
-      expect(saved).toHaveBeenCalledWith({ ...source, domain_resolver: { server: 'bootstrap' } })
+      expect(saved).toHaveBeenCalledWith({ ...source, domain_resolver: { server: 'later-a' } })
+    })
+    it(`${mode} allows catalog IP literals and an explicit outbound without selecting a bootstrap`, () => {
+      const source = { type: 'tls', tag: 'encrypted', server: 'resolver.example', tls: { enabled: true } }
+      const { vm } = mount(source, mode, false, -1, true)
+      for (const address of ['192.0.2.1', '2001:db8::2', '[2001:db8::2]', 'fe80::2%eth0']) {
+        vm.dnsServer.server = address
+        expect(vm.missingCatalogBootstrap).toBe(false)
+      }
+      vm.dnsServer.server = 'resolver.example'
+      expect(vm.missingCatalogBootstrap).toBe(true)
+      vm.dnsServer.detour = 'selected-outbound'
+      expect(vm.missingCatalogBootstrap).toBe(false)
+      const manual = mount(source, mode, false, -1)
+      expect(manual.vm.missingCatalogBootstrap).toBe(false)
     })
     it(`${mode} renders unavailable historical DNS rules through the shared read-only shell`, async () => {
       const source = { action: 'evaluate', server: 'dns', tag: 'preserved-evaluate', race: false }

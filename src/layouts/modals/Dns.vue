@@ -1,7 +1,7 @@
 <template>
   <form-shell
     :dirty="dirty"
-    :save-disabled="!selectedCapability?.available || missingService"
+    :save-disabled="!selectedCapability?.available || missingService || missingCatalogBootstrap"
     :read-only="capabilityState.historical"
     :title="$t(capabilityState.historical ? 'capability.inspect' : 'actions.' + title) + ' ' + $t('objects.dnsserver')"
     @close="close"
@@ -39,7 +39,15 @@
             <v-text-field v-model="dnsServer.path" :label="$t('transport.path')" hide-details />
           </v-col>
         </v-row>
-        <DialVue :dial="dnsServer" context="dns" v-if="!WithoutDial.includes(dnsServer.type)" />
+        <v-alert v-if="missingCatalogBootstrap" type="warning" variant="tonal" density="compact" class="my-3">
+          {{ $t(fallbackServers.length ? 'dns.catalogBootstrapRequired' : 'dns.catalogBootstrapNoServers') }}
+        </v-alert>
+        <DialVue
+          v-if="!WithoutDial.includes(dnsServer.type)"
+          :dial="dnsServer" context="dns"
+          :show-domain-resolver="catalogBootstrapRequired"
+          :domain-resolver-tags="catalogProposal ? fallbackServers : undefined"
+        />
         <oTlsVue :outbound="dnsServer" :mandatory="true" v-if="HasTls.includes(dnsServer.type)" />
         <v-alert v-if="HasTls.includes(dnsServer.type) && dnsServer.tls?.insecure === true" type="warning" variant="tonal" density="compact" class="my-3">
           {{ $t('dns.unverifiedTLS') }}
@@ -143,14 +151,14 @@ import DialVue from '@/components/fields/Dial.vue'
 import oTlsVue from '@/components/tls/OutTLS.vue'
 import Headers from '@/components/fields/Headers.vue'
 import RandomUtil from '@/plugins/randomUtil'
-import { DnsTypes, createDnsServer } from '@/types/dns'
+import { DnsTypes, createDnsServer, isNamedDnsServer } from '@/types/dns'
 import FormShell from '@/components/nexus/drawers/FormShell.vue'
 import Data from '@/store/modules/data'
 import { runtimeCapability } from '@/types/runtimeCapabilities'
 import { availableCreationChoices, capabilityEditState } from '@/types/capabilityEditors'
 import CapabilitySurface from '@/components/fields/CapabilitySurface.vue'
 export default {
-  props: ['visible', 'data', 'index', 'tsTags', 'rslvdTags', 'serverTags'],
+  props: ['visible', 'data', 'index', 'tsTags', 'rslvdTags', 'serverTags', 'catalogProposal'],
   emits: ['close', 'save'],
   data() {
     return {
@@ -181,7 +189,7 @@ export default {
       this.$emit('close')
     },
     save() {
-      if (!this.selectedCapability?.available || this.missingService) return
+      if (!this.selectedCapability?.available || this.missingService || this.missingCatalogBootstrap) return
       this.$emit('save', this.dnsServer)
     },
     addHostsPredefined() {
@@ -210,6 +218,15 @@ export default {
     missingService(): boolean {
       if (this.nativeVPN) return !this.dnsServer.endpoint || !this.nativeEndpointTags.includes(this.dnsServer.endpoint)
       return this.dnsServer.type === 'resolved' && (!this.dnsServer.service || !this.rslvdTags?.includes(this.dnsServer.service))
+    },
+    catalogBootstrapRequired(): boolean {
+      return Boolean(this.catalogProposal && !this.dnsServer.detour && this.HasServer.includes(this.dnsServer.type) && isNamedDnsServer(this.dnsServer.server))
+    },
+    missingCatalogBootstrap(): boolean {
+      if (!this.catalogBootstrapRequired) return false
+      const resolver = this.dnsServer.domain_resolver
+      const tag = typeof resolver === 'string' ? resolver : resolver?.server
+      return !tag || !this.fallbackServers.includes(tag)
     },
     observedInterfaces(): string[] { return Data().capabilities?.multicastInterfaces ?? [] },
     nativeVPN(): boolean { return ['openconnect', 'openvpn'].includes(this.dnsServer.type) },

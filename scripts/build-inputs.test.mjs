@@ -9,7 +9,11 @@ import {verifyUIAPIInputs} from './component-source-integrity.mjs'
 import {sha256} from './file-archive.mjs'
 const root = fileURLToPath(new URL('../', import.meta.url)), admission = JSON.parse(fs.readFileSync(path.join(root, 'qualification/inputs.json')))
 const fixtureComponent = 'fallback-html'
-const additiveOwnerFiles = ['src/componentSystem/panelImport.ts', 'src/componentSystem/panelBilling.ts']
+const additiveOwnerFiles = [
+  'src/componentSystem/panelImport.ts',
+  'src/componentSystem/panelBilling.ts',
+  'src/componentSystem/dnsServers.ts',
+]
 function fixture(run) {
   const temporary = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'solovey input-negative '))), frontend = path.join(temporary,'frontend'), directory = path.join(frontend,'.component-inputs')
   fs.mkdirSync(frontend)
@@ -41,7 +45,7 @@ test('missing declared inputs never fall back to parent components',()=>fixture(
 for (const name of ['.node-version','package-lock.json','src/componentSystem/api.ts']) test('rejects API/toolchain drift '+name,()=>fixture(({frontend,read})=>{
   fs.appendFileSync(path.join(frontend,name),'\nchanged'); assert.throws(()=>read(),/toolchain input drift/)
 }))
-test('verifies additive Import and Billing API pins without changing old inputs',()=>fixture(({frontend,temporary,read})=>{
+test('verifies additive Import, Billing and DNS API pins without changing old inputs',()=>fixture(({frontend,temporary,read})=>{
   const directory=path.join(temporary,'new-component'), names=['src/componentSystem/sdk.ts','package-lock.json','.node-version']
   fs.mkdirSync(directory)
   const pin={repository:'MalenkiySolovey/solovey-frontend',apiVersion:'1.0',sourceCommit:'a'.repeat(40),files:{}}
