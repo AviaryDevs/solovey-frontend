@@ -41,7 +41,7 @@ for (const layout of ['classic', 'nexus']) {
     await expect(row(plainName)).toBeVisible()
     const current = await read()
     const find = (state: typeof current, title: string) => Object.entries(state.catalog.records as Record<string, {
-      name: string; raw: string; listRefs: Record<string, Record<string, string>>; origin: { sha256: string };
+      name: string; raw: string; listRefs: Record<string, Record<string, string | string[]>>; origin: { sha256: string };
       definition: { profiles: Array<{ id: string; ports: number[] | null; udpPorts?: number[];
         portRanges?: Array<{ first: number; last: number }>; udpPortRanges?: Array<{ first: number; last: number }> }> };
     }>).find(([, record]) => record.name === title)!
@@ -115,6 +115,8 @@ for (const layout of ['classic', 'nexus']) {
     const list = editor.getByRole('combobox', { name: 'Include IP addresses or prefixes: shared list', exact: true })
     await list.press('ArrowDown')
     await page.getByRole('option', { name: owned, exact: true }).click()
+    await list.press('Escape')
+    await expect(list).toHaveValue(`${alternate}, ${owned}`)
     await expect(source).toHaveValue(imported.raw)
     await editor.getByRole('button', { name: 'Validate', exact: true }).click()
     await expect(editor.getByText('Validated native preview', { exact: true })).toBeVisible()
@@ -127,7 +129,7 @@ for (const layout of ['classic', 'nexus']) {
     const [, edited] = find(state, importedName)
     expect(edited.raw).toBe(imported.raw)
     expect(edited.origin).toEqual(imported.origin)
-    expect(edited.listRefs).toEqual({ 'dual-path': { ipSet: owned } })
+    expect(edited.listRefs).toEqual({ 'dual-path': { ipSet: [alternate, owned] } })
     expect(edited.definition.profiles[0]).toMatchObject({ ports: [18080], udpPorts: [18443] })
     expect(state.references).toEqual(baseline.references)
 
