@@ -5,7 +5,7 @@ export const uiReadPermissions: readonly ComponentUIReadPermission[] = ['audit.r
 const reservedPaths = new Set([...coreNavigation.map(item => item.path), '/login', '/security-transition', '/basics', '/hosts'])
 const slots = new Set(['sidebar:nav', 'settings:tabs', 'settings:subscription-advanced', 'settings:maintenance',
   'backup-restore:backup-options', 'backup-restore:actions', 'dashboard:widgets', 'client-editor:subscription-sources',
-  'outbounds:row-actions', 'inbound:editor', 'inbound:status-detail'])
+  'outbounds:row-actions', 'dns-servers:add-actions', 'inbound:editor', 'inbound:status-detail'])
 const sections = new Set(['dashboard', 'proxy', 'network', 'integrations', 'system'])
 const staticPath = (path: unknown): path is string => typeof path === 'string' && /^\/[a-z0-9-]+(?:\/[a-z0-9-]+)*$/.test(path) &&
   ![...reservedPaths].some(reserved => path === reserved || path.startsWith(`${reserved}/`))

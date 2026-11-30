@@ -129,7 +129,7 @@ export function verifyUIAPIInputs(frontendRoot, directory) {
   assert.match(pin.sourceCommit, /^[a-f0-9]{40}$/)
   const files = ['src/componentSystem/sdk.ts','package-lock.json','.node-version']
   const accepted = [...files, 'src/componentSystem/observation.ts', 'src/componentSystem/api.ts', 'src/componentSystem/contributions.ts', 'src/componentSystem/subscriptionSources.ts']
-  if (frontendOwner) accepted.push('src/componentSystem/panelImport.ts', 'src/componentSystem/panelBilling.ts')
+  if (frontendOwner) accepted.push('src/componentSystem/panelImport.ts', 'src/componentSystem/panelBilling.ts', 'src/componentSystem/dnsServers.ts')
   assert.ok(files.every(name => Object.hasOwn(pin.files,name)) && Object.keys(pin.files).every(name => accepted.includes(name)), 'unsupported UI API inputs')
   for (const name of Object.keys(pin.files))
     assert.equal(digest(fs.readFileSync(path.join(frontendRoot,name))), pin.files[name], `UI API input drift: ${name}`)

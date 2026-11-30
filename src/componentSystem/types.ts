@@ -12,6 +12,7 @@ export type SlotName =
   | 'dashboard:widgets'
   | 'client-editor:subscription-sources'
   | 'outbounds:row-actions'
+  | 'dns-servers:add-actions'
   | 'inbound:editor'
   | 'inbound:status-detail'
 
