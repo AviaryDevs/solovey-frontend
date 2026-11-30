@@ -109,7 +109,18 @@ describe('Zapret Dial Options', () => {
       expect(zapretDialScope({ ...endpoint, type, transport: {} })).toBe('zapretDial.outerProxyTCP')
       expect(zapretDialScope({ ...endpoint, type, transport: { type: 'ws' } })).toBe('zapretDial.outerProxyTCP')
       expect(zapretDialScope({ ...endpoint, type, transport: { type: 'quic' } })).toBe('zapretDial.outerProxyQUIC')
-      expect(zapretOutboundConflict({ ...endpoint, type, transport: { type: 'xhttp' } })).toBe('zapretDial.variableTransport')
+      expect(zapretDialScope({ ...endpoint, type, transport: { type: 'mkcp' } })).toBe('zapretDial.outerProxyUDP')
+      const xhttp = { ...endpoint, type, transport: { type: 'xhttp' } }
+      expect(zapretDialScope(xhttp)).toBe('zapretDial.outerProxyTCP')
+      expect(zapretDialScope({ ...xhttp, tls: { enabled: true, alpn: ['h2', 'h3'] } })).toBe('zapretDial.outerProxyTCP')
+      expect(zapretDialScope({ ...xhttp, tls: { enabled: true, alpn: ['h3', 'h2'] } })).toBe('zapretDial.outerProxyQUIC')
+      expect(zapretDialScope({ ...xhttp, tls: { enabled: true, alpn: 'h3' } })).toBe('zapretDial.outerProxyQUIC')
+      expect(zapretDialScope({ ...xhttp, tls: { enabled: false, alpn: 'h3' } })).toBe('zapretDial.outerProxyTCP')
+      const download = { server: endpoint.server, server_port: endpoint.server_port, tls: { enabled: true, alpn: ['h2'] } }
+      expect(zapretDialScope({ ...xhttp, transport: { ...xhttp.transport, download } })).toBe('zapretDial.outerProxyTCP')
+      for (const change of [{ detour: 'other' }, { server_port: 8443 }, { tls: { enabled: true, alpn: ['h3'] } }]) {
+        expect(zapretOutboundConflict({ ...xhttp, transport: { ...xhttp.transport, download: { ...download, ...change } } })).toBe('zapretDial.xhttpDownload')
+      }
       expect(zapretOutboundConflict({ ...endpoint, type, transport: { path: '/socket' } })).toBe('zapretDial.variableTransport')
     }
     expect(zapretDialScope({ ...endpoint, type: 'tuic', network: 'tcp' })).toBe('zapretDial.outerProxyQUIC')

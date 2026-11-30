@@ -12,7 +12,7 @@ export interface ZapretBinding {
 export type ZapretOutboundConflict = 'zapretDial.detoured' | 'zapretDial.markConflict' | 'zapretDial.namespaceConflict' |
   'zapretDial.protectPathConflict' | 'zapretDial.realm' |
   'zapretDial.fixedEndpoint' | 'zapretDial.noSocket' |
-  'zapretDial.variableTransport' | 'zapretDial.socksRelay' | 'zapretDial.shadowsocksPlugin' | 'zapretDial.mieruTransport'
+  'zapretDial.variableTransport' | 'zapretDial.xhttpDownload' | 'zapretDial.socksRelay' | 'zapretDial.shadowsocksPlugin' | 'zapretDial.mieruTransport'
 
 export interface ZapretCatalogSummary {
   ready: boolean
@@ -88,7 +88,13 @@ function enabledOption(value: unknown): boolean {
   return typeof value === 'object' && value !== null && 'enabled' in value && value.enabled === true
 }
 
-function outerSocket(dial: Record<string, unknown>): { network: 'tcp' | 'quic' | 'tcp+udp' | 'shadowsocks-plugin' | 'mieru-tcp' | 'mieru-udp' } | { conflict: ZapretOutboundConflict } {
+function xhttpNetwork(value: unknown): 'tcp' | 'quic' {
+  const tls = value as { enabled?: unknown; alpn?: unknown } | null | undefined
+  const firstALPN = Array.isArray(tls?.alpn) ? tls.alpn[0] : tls?.alpn
+  return tls?.enabled === true && firstALPN === 'h3' ? 'quic' : 'tcp'
+}
+
+function outerSocket(dial: Record<string, unknown>): { network: 'tcp' | 'udp' | 'quic' | 'tcp+udp' | 'shadowsocks-plugin' | 'mieru-tcp' | 'mieru-udp' } | { conflict: ZapretOutboundConflict } {
   const uot = dial.udp_over_tcp === true || enabledOption(dial.udp_over_tcp)
   switch (dial.type) {
     case 'hysteria': return { network: 'quic' }
@@ -104,10 +110,20 @@ function outerSocket(dial: Record<string, unknown>): { network: 'tcp' | 'quic' |
     case 'vless': case 'vmess': case 'trojan': {
       // The editor uses an empty object for native TCP and omits it on save.
       if (dial.transport == null || isNativeTCPTransportDraft(dial.transport)) return { network: 'tcp' }
-      const transport = dial.transport as { type?: unknown }
+      const transport = dial.transport as { type?: unknown; download?: unknown }
       switch (transport.type) {
         case 'http': case 'ws': case 'grpc': case 'httpupgrade': return { network: 'tcp' }
         case 'quic': return { network: 'quic' }
+        case 'mkcp': return { network: 'udp' }
+        case 'xhttp': {
+          const network = xhttpNetwork(dial.tls)
+          const download = transport.download as Record<string, unknown> | null | undefined
+          if (download != null && (download.detour || download.server !== dial.server ||
+            download.server_port !== dial.server_port || xhttpNetwork(download.tls) !== network)) {
+            return { conflict: 'zapretDial.xhttpDownload' }
+          }
+          return { network }
+        }
         default: return { conflict: 'zapretDial.variableTransport' }
       }
     }
@@ -134,6 +150,7 @@ export function zapretDialScope(dial: Record<string, unknown>): string | undefin
   if ('conflict' in socket) return
   switch (socket.network) {
     case 'tcp': return 'zapretDial.outerProxyTCP'
+    case 'udp': return 'zapretDial.outerProxyUDP'
     case 'quic': return 'zapretDial.outerProxyQUIC'
     case 'tcp+udp': return 'zapretDial.outerProxyTCPUDP'
     case 'shadowsocks-plugin': return 'zapretDial.outerShadowsocksPlugin'
