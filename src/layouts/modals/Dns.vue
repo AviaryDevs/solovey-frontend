@@ -165,14 +165,10 @@ export default {
   },
   methods: {
     updateData() {
-      if (this.$props.index != -1) {
-        this.dnsServer = JSON.parse(this.$props.data)
-        this.title = 'edit'
-      }
-      else {
-        this.dnsServer = createDnsServer("local",{tag: "dns-" + RandomUtil.randomSeq(3)})
-        this.title = 'add'
-      }
+      this.title = this.$props.index === -1 ? 'add' : 'edit'
+      this.dnsServer = this.$props.data
+        ? JSON.parse(this.$props.data)
+        : createDnsServer('local', { tag: 'dns-' + RandomUtil.randomSeq(3) })
       // These transports always enable TLS in the native constructor. Keep
       // imported TLS options intact while exposing their implicit security.
       if (this.HasTls.includes(this.dnsServer.type) && this.dnsServer.tls == null) this.dnsServer.tls = {}

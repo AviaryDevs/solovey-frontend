@@ -1,5 +1,9 @@
 ﻿import { computed, ref } from 'vue'
-import { actionDnsRuleKeys, dnsRule } from '@/types/dns'
+import { actionDnsRuleKeys, createDnsServer, dnsRule, type DnsServer } from '@/types/dns'
+import type { DnsServerAddActionContext, DnsServerProposal } from '@/componentSystem/dnsServers'
+import { inspectDnsServerProposal, nextDnsServerProposalTag } from '@/features/dnsServerProposals'
+import { runtimeCapability } from '@/types/runtimeCapabilities'
+import Data from '@/store/modules/data'
 import { useManualDrag, type ManualDropPosition } from '@/shared/dnd/manualDrag'
 import {
   moveArrayItemKeepingSelection,
@@ -81,6 +85,27 @@ export const useDnsPage = () => {
     dnsModal.value.data = index == -1 ? '' : JSON.stringify(dns.value.servers[index])
     dnsModal.value.visible = true
   }
+
+  const proposalCapability = (type: DnsServerProposal['type']) => {
+    const fact = runtimeCapability(Data().capabilities, 'dns', type)
+    return { available: fact?.available === true, reason: fact?.reason || fact?.requiredProvider }
+  }
+
+  const dnsServerAddActions = computed<DnsServerAddActionContext>(() => ({
+    firstServer: dns.value.servers.length === 0,
+    capability: proposalCapability,
+    inspect: proposal => inspectDnsServerProposal(dns.value.servers, proposal),
+    openEditor: proposal => {
+      if (loading.value || dnsModal.value.visible || !canCreate() || !proposalCapability(proposal.type).available) return false
+      const tag = nextDnsServerProposalTag(dns.value.servers, proposal.type)
+      dnsModal.value = {
+        visible: true,
+        index: -1,
+        data: JSON.stringify(createDnsServer<DnsServer>(proposal.type, { ...proposal, tag })),
+      }
+      return true
+    },
+  }))
 
   const closeDnsModal = () => {
     dnsModal.value.visible = false
@@ -342,6 +367,7 @@ export const useDnsPage = () => {
   return {
     availableDnsServerTags,
     canCreateDns: canCreate,
+    dnsServerAddActions,
     resourceAvailability,
     canOpenBlockCheck,
     actionDnsRuleKeys,

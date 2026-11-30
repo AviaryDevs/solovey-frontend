@@ -16,19 +16,19 @@ const renderer = createRenderer<any, any>({ createElement: () => ({}), createTex
 const apps: { unmount: () => void }[] = []
 afterEach(() => { apps.splice(0).forEach(app => app.unmount()) })
 
-function mount(data: Record<string, any>, mode: string, native = false) {
+function mount(data: Record<string, any>, mode: string, native = false, index = 0) {
   fixture.mode = ref(mode)
   fixture.store = reactive({ capabilities: readRuntimeCapabilities({
     schema: 'solovey-ui/entity-capabilities/v1', componentProfile: 'full', multicastInterfaces: ['fixture0'], facts: [
       { category: 'dns', type: 'mdns', runtimeType: 'mdns', known: true, contextSupported: true, registered: true, compiled: true, available: true, runtimeDependency: 'multicast', runtimeEligible: true, platformDependencyAvailable: true },
       { category: 'dns', type: 'resolved', runtimeType: 'resolved', known: true, contextSupported: true, registered: true, compiled: true, available: false, runtimeDependency: 'resolve1-system-bus', runtimeEligible: false, platformDependencyAvailable: true, reason: 'DNS_RESOLVED_BUS_NAME_OCCUPIED' },
-      { category: 'dns', type: 'tls', runtimeType: 'tls', known: true, contextSupported: true, registered: true, compiled: true, available: true },
+      ...['tls', 'https'].map(type => ({ category: 'dns', type, runtimeType: type, known: true, contextSupported: true, registered: true, compiled: true, available: true })),
       ...['sdns', 'fallback', 'openconnect', 'openvpn'].map(type => ({ category: 'dns', type, runtimeType: type, known: true, contextSupported: true, registered: native, compiled: native, available: native, buildTag: 'shtorm_extended', requiredProvider: 'Shtorm Extended' })),
       ...['openconnect', 'openvpn-client'].map(type => ({ category: 'endpoints', type, runtimeType: type, known: true, contextSupported: true, registered: native, compiled: native, available: native })),
     ],
   }), endpoints: [{ type: 'openconnect', tag: 'native-vpn' }, { type: 'openvpn-client', tag: 'native-ovpn' }, { type: 'openvpn-server', tag: 'serving-ovpn' }, { type: 'wireguard', tag: 'wg' }] })
   const saved = vi.fn()
-  const app = renderer.createApp(defineComponent({ extends: DnsEditor, render: () => h('div') }), { visible: true, data: JSON.stringify(data), index: 0, rslvdTags: ['resolver'], serverTags: ['later-a', 'later-b', 'group'], onSave: saved })
+  const app = renderer.createApp(defineComponent({ extends: DnsEditor, render: () => h('div') }), { visible: true, data: JSON.stringify(data), index, rslvdTags: ['resolver'], serverTags: ['later-a', 'later-b', 'group'], onSave: saved })
   app.config.globalProperties.$t = (key: string) => key
   app.config.warnHandler = () => {}
   apps.push(app)
@@ -50,6 +50,17 @@ async function renderEditor(source: Record<string, unknown>, editor: any = DnsEd
 
 describe('shared DNS editor for Classic and Nexus', () => {
   for (const mode of ['classic', 'nexus']) {
+    it(`${mode} stages a catalog resolver in the normal add editor with editable DNS bootstrap`, () => {
+      const source = { type: 'https', tag: 'dns-https', server: 'resolver.example', server_port: 4443, path: '/filtered/dns-query/', tls: { enabled: true, server_name: 'resolver.example' } }
+      const { vm, saved } = mount(source, mode, false, -1)
+      expect(vm.title).toBe('add')
+      expect(vm.dnsServer).toEqual(source)
+      expect(saved).not.toHaveBeenCalled()
+      vm.dnsServer.domain_resolver = { server: 'bootstrap' }
+      vm.save()
+      expect(saved).toHaveBeenCalledOnce()
+      expect(saved).toHaveBeenCalledWith({ ...source, domain_resolver: { server: 'bootstrap' } })
+    })
     it(`${mode} renders unavailable historical DNS rules through the shared read-only shell`, async () => {
       const source = { action: 'evaluate', server: 'dns', tag: 'preserved-evaluate', race: false }
       mount({ type: 'mdns', tag: 'multicast' }, mode)

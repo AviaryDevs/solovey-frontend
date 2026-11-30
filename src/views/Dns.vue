@@ -40,6 +40,7 @@
   <page-toolbar v-if="nexus">
     <template #secondary-actions>
       <v-btn v-if="canCreateDns()" color="primary" prepend-icon="lucide:plus" variant="flat" @click="showDnsModal(-1)">{{ $t('dns.add') }}</v-btn>
+      <ComponentSlot v-if="canCreateDns()" name="dns-servers:add-actions" :ctx="dnsServerAddActions" />
       <v-btn prepend-icon="lucide:plus" variant="text" @click="showDnsRuleModal(-1)">{{ $t('dns.rule.add') }}</v-btn>
       <v-btn prepend-icon="mdi-routes" variant="text" @click="regionalPresetDrawer = true">{{ $t('regionalPresets.open') }}</v-btn>
     </template>
@@ -52,6 +53,7 @@
   <v-row v-else>
     <v-col cols="12" justify="center" align="center">
       <v-btn v-if="canCreateDns()" color="primary" @click="showDnsModal(-1)" style="margin: 0 5px;">{{ $t('dns.add') }}</v-btn>
+      <ComponentSlot v-if="canCreateDns()" name="dns-servers:add-actions" :ctx="dnsServerAddActions" />
       <v-btn color="primary" @click="showDnsRuleModal(-1)" style="margin: 0 5px;">{{ $t('dns.rule.add') }}</v-btn>
       <v-btn color="primary" prepend-icon="mdi-routes" @click="regionalPresetDrawer = true" style="margin: 0 5px;">{{ $t('regionalPresets.open') }}</v-btn>
       <v-btn variant="outlined" color="warning" @click="saveConfig" :loading="loading" :disabled="stateChange">
@@ -336,11 +338,12 @@ import EmptyState from '@/components/nexus/primitives/EmptyState.vue'
 import PageHeader from '@/components/nexus/primitives/PageHeader.vue'
 import PageToolbar from '@/components/nexus/primitives/PageToolbar.vue'
 import { useDnsPage } from '@/features/useDnsPage'
+import ComponentSlot from '@/componentSystem/ComponentSlot.vue'
 import CompatibilityFindings from '@/components/common/CompatibilityFindings.vue'
 import CapabilityBadge from '@/components/fields/CapabilityBadge.vue'
 
 const dnsPage = useDnsPage()
-const { availableDnsServerTags, canCreateDns, canOpenBlockCheck, resourceAvailability } = dnsPage
+const { availableDnsServerTags, canCreateDns, canOpenBlockCheck, dnsServerAddActions, resourceAvailability } = dnsPage
 const { compatibilityPreview, previewCompatibility, applyCompatibilityToDraft } = dnsPage
 
 const { actionDnsRuleKeys, appConfig, applyPresetConfig, clients, closeDnsModal, closeDnsRuleModal, confirm, delDns, delDnsOverlay, delDnsRule, delDnsRuleOverlay, deleteSelectedDnsRules, deleteSelectedDnsServers, dns, dnsModal, dnsRuleDrag, dnsRuleModal, dnsRuleRows, dnsRuleSelectMode, dnsRules, dnsServerDrag, dnsServerRows, dnsServerSelectMode, dnsServerTags, dnsServersExpanded, finalDns, handleRuleAction, handleServerAction, inboundTags, isDnsRuleSelected, isDnsServerSelected, loading, mode, moveDnsRulesTo, moveDnsServersTo, moveDnsRuleTo, moveDnsServerTo, nexus, onDnsRuleDrop, onDnsServerDrop, outboundTags, presetSourceLabel, regionalPresetDrawer, rslvdTags, ruleActions, ruleColumns, ruleSets, saveConfig, saveDnsModal, saveDnsRuleModal, search, selectedDnsRuleIndexes, selectedDnsServerIndexes, serverActions, serverColumns, showDnsModal, showDnsRuleModal, sortDnsServersByName, stateChange, subtitle, t, toggleDnsRuleSelectMode, toggleDnsRuleSelection, toggleDnsServerSelectMode, toggleDnsServerSelection, tsTags } = dnsPage
