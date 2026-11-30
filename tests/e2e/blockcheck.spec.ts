@@ -22,7 +22,7 @@ for (const layout of ['classic', 'nexus']) {
       await expect(menu).toBeHidden()
     }
     const start = workflow.getByRole('button', { name: 'Check all groups', exact: true })
-    await expect(workflow.getByText(/No active HTTP or mixed ingress/)).toBeVisible()
+    await expect(workflow.getByText(/No active HTTP, mixed, or SOCKS ingress/)).toBeVisible()
     await expect(start).toBeDisabled()
     await choose('Path', 'Host baseline')
     await expect(workflow.getByText(/cannot verify that this flow and its DNS/)).toBeVisible()
