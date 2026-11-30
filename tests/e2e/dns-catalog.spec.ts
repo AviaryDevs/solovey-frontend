@@ -120,7 +120,9 @@ for (const mode of ['classic', 'nexus']) {
       }
       expect((await storedConfig(page)).dns).toEqual(before.dns)
       const saved = page.waitForResponse(response => response.request().method() === 'POST' && response.url().endsWith('/api/save'))
-      await page.getByRole('button', { name: 'Save', exact: true }).click()
+      const pageSave = page.getByRole('button', { name: 'Save', exact: true })
+        .and(page.locator('button:not([role="dialog"] *)'))
+      await pageSave.click()
       const response = await saved
       const result = await response.json()
       expect(result.success, result.msg).toBe(true)
