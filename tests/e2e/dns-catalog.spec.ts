@@ -34,6 +34,14 @@ async function openProvider(page: Page, provider: string) {
   return { dialog, card }
 }
 
+function dnsEditor(page: Page) {
+  // Nexus keeps the drawer element mounted after its form closes.
+  return page.getByRole('dialog').filter({
+    hasText: 'Add DNS Server',
+    has: page.getByRole('combobox', { name: 'Type', exact: true }),
+  })
+}
+
 async function selectOption(page: Page, editor: Locator, label: string, option: string) {
   await editor.getByRole('combobox', { name: label, exact: true }).press('Enter')
   await page.getByRole('option', { name: option, exact: true }).click()
@@ -43,7 +51,7 @@ async function stage(page: Page, provider: string, selection: string, expected: 
   const { dialog, card } = await openProvider(page, provider)
   await card.getByRole('button', { name: selection, exact: true }).click()
   await expect(dialog).toBeHidden()
-  const editor = page.getByRole('dialog').filter({ hasText: 'Add DNS Server' })
+  const editor = dnsEditor(page)
   if (expected.server) await expect(editor.getByRole('textbox', { name: 'Address', exact: true })).toHaveValue(expected.server)
   if (expected.port) await expect(editor.getByRole('spinbutton', { name: 'Port', exact: true })).toHaveValue(String(expected.port))
   if (expected.sni) await expect(editor.getByRole('textbox', { name: 'SNI', exact: true })).toHaveValue(expected.sni)
@@ -152,7 +160,7 @@ test('the catalog responds to Core capability and Panel Import state', async ({ 
   const { dialog, card } = await openProvider(page, provider)
   if (available) {
     await card.getByRole('button', { name: 'Review DNSCrypt 9.9.9.10:8443', exact: true }).click()
-    const editor = page.getByRole('dialog').filter({ hasText: 'Add DNS Server' })
+    const editor = dnsEditor(page)
     await expect(editor.getByRole('textbox', { name: 'DNSCrypt stamp' })).toHaveValue(/^sdns:\/\//)
     await editor.getByRole('button', { name: 'Close', exact: true }).first().click()
     await expect(editor).toBeHidden()
