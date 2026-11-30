@@ -135,6 +135,10 @@ jobs:
           tests/e2e/zapret.spec.ts tests/e2e/zapret-http-actions.spec.ts
           tests/e2e/zapret-outgoing-range.spec.ts tests/e2e/zapret-preset-workflow.spec.ts
           tests/e2e/zapret-portable-import.spec.ts --retries=0
+      - name: Verify DNS catalog selection and persistence
+        env:
+          SUI_E2E_RESULT_DIR: ${{ runner.temp }}/frontend-browser/dns-catalog
+        run: npm run test:e2e -- tests/e2e/dns-catalog.spec.ts --retries=0
       - name: Preserve BlockCheck workflows
         env:
           SUI_E2E_RESULT_DIR: ${{ runner.temp }}/frontend-browser/blockcheck

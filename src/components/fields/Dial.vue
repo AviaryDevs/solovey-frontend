@@ -115,7 +115,7 @@
         v-model.number="connectTimeout"></v-text-field>
       </v-col>
     </v-row>
-    <DomainResolver v-if="optionDR" :data="dial" field="domain_resolver" />
+    <DomainResolver v-if="optionDR || showDomainResolver" :data="dial" field="domain_resolver" :server-tags="domainResolverTags" />
     <v-row v-if="optionNetworkStrategy">
       <v-col cols="12" sm="6" md="4">
         <v-select
@@ -206,7 +206,7 @@
             <v-list-item>
               <v-switch v-model="optionTcpKeepAlive" color="primary" :label="$t('dial.tcpKeepAlive')" hide-details></v-switch>
             </v-list-item>
-            <v-list-item v-if="mode != 'client'">
+            <v-list-item v-if="mode != 'client' && !showDomainResolver">
               <v-switch v-model="optionDR" color="primary" :label="$t('dial.domainResolver')" hide-details></v-switch>
             </v-list-item>
             <v-list-item v-if="mode != 'client'">

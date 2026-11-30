@@ -4,6 +4,7 @@
     :visible="dnsModal.visible"
     :index="dnsModal.index"
     :data="dnsModal.data"
+    :catalog-proposal="dnsModal.catalogProposal"
     :tsTags="tsTags"
     :rslvdTags="rslvdTags"
     :serverTags="availableDnsServerTags"
