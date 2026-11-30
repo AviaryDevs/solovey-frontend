@@ -150,7 +150,8 @@ for (const layout of ['classic', 'nexus']) {
       return reply.obj
     }
     const baseline = await read()
-    const raw = '--template=scope --filter-tcp=18080 --filter-l3=ipv4\n' +
+    const raw = '# Operator comments retained on import\n'.repeat(2000) +
+      '--template=scope --filter-tcp=18080 --filter-l3=ipv4\n' +
       '--new --template=header --payload=http_req --out-range=-d1 --lua-desync=http_hostcase:spell=hOsT\n' +
       '--new --template=domain --payload=http_req --out-range=d2- --lua-desync=http_domcase\n' +
       '--new --template=web --import=scope --filter-l7=http --import=header --import=domain\n' +
@@ -159,6 +160,7 @@ for (const layout of ['classic', 'nexus']) {
       { name: 'http_hostcase', spell: 'hOsT', outRange: '-d1' },
       { name: 'http_domcase', outRange: 'd2-' },
     ]
+    expect(Buffer.byteLength(raw)).toBeGreaterThan(64 * 1024)
     const name = `${layout}-native-template`
     await reviewZapretFile(page, `${name}.txt`, Buffer.from(raw), 'text/plain')
     const imported = await read()
