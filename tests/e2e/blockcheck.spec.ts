@@ -60,6 +60,27 @@ for (const layout of ['classic', 'nexus']) {
     await dialog.getByRole('button', { name: 'Delete group', exact: true }).click()
     await expect(workflow.getByText('fixture.example', { exact: true })).toHaveCount(0)
 
+    const centers = workflow.locator('[data-group-id="telegram-datacenters"]')
+    const web = workflow.locator('[data-group-id="telegram"]')
+    const title = 'Telegram data centers'
+    await expect(centers.getByRole('heading', { name: title, exact: true })).toBeVisible()
+    await expect(centers.getByText('Excluded from Check All', { exact: true })).toBeVisible()
+    const webTitle = await web.getByRole('heading').textContent()
+    await centers.getByRole('button', { name: `Actions for ${title}`, exact: true }).click()
+    await page.getByText('Delete group', { exact: true }).click()
+    await dialog.getByRole('button', { name: 'Delete group', exact: true }).click()
+    await expect(centers).toHaveCount(0)
+
+    await workflow.getByRole('button', { name: 'Restore defaults', exact: true }).click()
+    await dialog.locator('.v-field').click()
+    await page.getByRole('option', { name: title, exact: true }).click()
+    await dialog.getByRole('button', { name: 'Restore defaults', exact: true }).click()
+    await expect(centers.getByText('Excluded from Check All', { exact: true })).toBeVisible()
+    await expect(web.getByRole('heading')).toHaveText(webTitle ?? '')
+    await centers.getByRole('button', { name: 'Group details' }).click()
+    await expect(workflow.getByText('149.154.175.53', { exact: true })).toBeVisible()
+    await expect(workflow.getByText('91.108.56.130', { exact: true })).toBeVisible()
+
     const disabled = await page.request.post('api/update/components/blockcheck/disable', {
       headers: mutationHeaders(await csrfToken(page)),
     })
