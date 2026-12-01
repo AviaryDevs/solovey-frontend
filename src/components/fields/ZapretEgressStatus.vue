@@ -3,6 +3,7 @@
     <template v-if="egress.state === 'known'">
       <div v-if="binding">{{ t('zapretDial.uses', { outbound: egress.tag, strategy: name }) }}</div>
       <div v-else>{{ t('zapretDial.noBinding', { outbound: egress.tag }) }}</div>
+      <div v-if="egress.masqueRelay">{{ t('zapretDial.masqueRelayScope') }}</div>
       <template v-if="binding">
         <div>{{ t(`zapretDial.states.${status}`) }}</div>
         <div v-if="dnsType">{{ t(coverage) }}</div>

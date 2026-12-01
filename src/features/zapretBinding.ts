@@ -56,8 +56,13 @@ export function zapretUnqualifiedEgressReason(type: unknown): UnqualifiedEgressR
 }
 
 type EgressRow = Record<string, unknown> & { tag?: string; type?: string; zapret?: ZapretBinding }
-type Egress = { state: 'known'; tag: string; kind: 'direct' | 'proxy'; proxied: boolean; binding?: ZapretBinding } |
+type Egress = { state: 'known'; tag: string; kind: 'direct' | 'proxy'; proxied: boolean; binding?: ZapretBinding; masqueRelay?: true } |
   { state: 'dynamic' | 'unresolved' | 'unqualified' }
+
+export function isZapretMASQUERelayDetour(dial: Record<string, unknown>): dial is Record<string, unknown> & { type: 'masque'; detour: string } {
+  return dial.type === 'masque' && dial.use_l4_proxy === true && typeof dial.detour === 'string' && dial.detour !== '' &&
+    runtimeCapability(Data().capabilities, 'outbounds', 'masque')?.available === true
+}
 
 export function isZapretLogicalGroup(type: unknown): boolean {
   return type === 'selector' || type === 'urltest' || type === 'failover' || type === 'core-failover' || type === 'bond'
@@ -72,6 +77,7 @@ export function zapretEgress(rows: readonly EgressRow[], selected: string | Egre
   }
   let row = typeof selected === 'string' ? byTag.get(selected) : selected
   let proxied = false
+  let masqueRelay: true | undefined
   while (row?.tag && !visited.has(row.tag)) {
     const tag = row.tag
     visited.add(tag)
@@ -84,6 +90,16 @@ export function zapretEgress(rows: readonly EgressRow[], selected: string | Egre
       row = byTag.get(row.outbounds[0])
       continue
     }
+    if (isZapretMASQUERelayDetour(row)) {
+      // Only the outer QUIC relay is delegated here. Profile bootstrap does not use this dialer.
+      const relay = byTag.get(row.detour)
+      if (!relay) return { state: 'unresolved' }
+      if (relay.type !== 'direct') return { state: 'unqualified' }
+      proxied = true
+      masqueRelay = true
+      row = relay
+      continue
+    }
     if (!isZapretSocketOwner(row.type)) return { state: 'unqualified' }
     if (row.type !== 'direct' && typeof row.detour === 'string' && row.detour) {
       // A separate, negotiated or plugin-owned socket is not resolved here.
@@ -94,6 +110,7 @@ export function zapretEgress(rows: readonly EgressRow[], selected: string | Egre
     }
     if (zapretOutboundConflict(row)) return { state: 'unqualified' }
     return { state: 'known', kind: row.type === 'direct' ? row.type : 'proxy', tag, proxied,
+      ...(masqueRelay ? { masqueRelay } : {}),
       binding: row.zapret?.enabled && row.zapret.outboundRef === tag ? row.zapret : undefined }
   }
   return { state: 'unresolved' }
