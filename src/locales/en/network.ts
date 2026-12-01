@@ -21,6 +21,8 @@ export default {
     "tlsOptions": "TLS options",
     "licenseKey": "Cloudflare license key",
     "recreate": "Recreate cached runtime profile",
+    "profileDetour": "Profile registration detour",
+    "profileDetourInvalid": "The saved profile detour is missing or points to this outbound.",
     "transportHint": "L4 proxy carries TCP. IP tunneling also carries UDP; system mode requires network interface privileges.",
     "l4Proxy": "L4 proxy mode",
     "http2": "HTTP/2 for IP tunnel",
