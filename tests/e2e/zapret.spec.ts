@@ -63,6 +63,7 @@ for (const mode of ['classic', 'nexus']) {
   const sudoku = 'qualified-sudoku-tcp'
   const tor = 'native-tor-relays'
   const strategy = 'outer-strategy'
+  const bindingRevision = 'a'.repeat(64)
   const credential = { intent: 'replace', value: 'editor-fixture' }
 
   const setupOuterSocketEditor = async (page: Page, initiallyEnabled = false) => {
@@ -91,7 +92,7 @@ for (const mode of ['classic', 'nexus']) {
           id: 97_900 + index, tag: 'fixture-page-' + index, type: 'direct',
         })),
         { id: 98_001, tag: http, type: 'http', server: '203.0.113.2', server_port: 19080,
-          routing_mark: httpMark, zapret: { outboundRef: http, strategyRef: strategy, enabled } },
+          routing_mark: httpMark, zapretBindingRevision: bindingRevision, zapret: { outboundRef: http, strategyRef: strategy, enabled } },
         { id: 98_002, tag: hy2, type: 'hysteria2', server: '2001:db8:2::2', server_port: 19452, tls: { enabled: true } },
         { id: 98_003, tag: hop2, type: 'hysteria2', server: '2001:db8:2::2', server_ports: '19452:19455', hop_interval: '1s', tls: { enabled: true } },
         { id: 98_004, tag: selector, type: 'selector', outbounds: [http, hy2, vless, tuic], default: http },
@@ -121,6 +122,7 @@ for (const mode of ['classic', 'nexus']) {
       const saved = JSON.parse(form.get('data') ?? '{}')
       saves.push(saved)
       if (saved.tag === http) {
+        expect(saved.zapretBindingRevision).toBe(bindingRevision)
         enabled = saved.zapret.enabled
         httpMark = saved.routing_mark
       }
