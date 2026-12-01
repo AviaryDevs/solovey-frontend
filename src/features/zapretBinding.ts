@@ -10,12 +10,12 @@ export interface ZapretBinding {
   strategyRef: string
 }
 
-type UnqualifiedEgressReason = 'zapretDial.torEgress' | 'zapretDial.naiveEgress' | 'zapretDial.callEgress' |
+type UnqualifiedEgressReason = 'zapretDial.torEgress' | 'zapretDial.callEgress' |
   'zapretDial.vpnEgress' | 'zapretDial.masqueEgress'
 
 export type ZapretOutboundConflict = 'zapretDial.detoured' | 'zapretDial.markConflict' | 'zapretDial.namespaceConflict' |
   'zapretDial.protectPathConflict' | 'zapretDial.realm' |
-  'zapretDial.fixedEndpoint' | 'zapretDial.noSocket' |
+  'zapretDial.fixedEndpoint' | 'zapretDial.noSocket' | 'zapretDial.naiveEgress' | 'zapretDial.naiveEndpoint' |
   'zapretDial.variableTransport' | 'zapretDial.xhttpDownload' | 'zapretDial.socksRelay' | 'zapretDial.shadowsocksPlugin' | 'zapretDial.mieruTransport' |
   UnqualifiedEgressReason
 
@@ -40,7 +40,7 @@ export function isZapretDNSTransport(type: unknown, capabilities?: RuntimeCapabi
   return type === 'tcp' || type === 'udp' || type === 'https' || type === 'tls' || type === 'quic' || type === 'h3'
 }
 
-const socketOwners = ['direct', 'http', 'hysteria', 'hysteria2', 'tuic', 'vless', 'vmess', 'trojan', 'anytls', 'shadowtls', 'ssh', 'socks', 'shadowsocks', 'snell', 'trusttunnel', 'mieru', 'sudoku'] as const
+const socketOwners = ['direct', 'http', 'hysteria', 'hysteria2', 'tuic', 'vless', 'vmess', 'trojan', 'anytls', 'shadowtls', 'ssh', 'socks', 'shadowsocks', 'snell', 'trusttunnel', 'mieru', 'sudoku', 'naive'] as const
 
 export function isZapretSocketOwner(type: unknown): type is (typeof socketOwners)[number] {
   return socketOwners.some(owner => owner === type)
@@ -49,7 +49,6 @@ export function isZapretSocketOwner(type: unknown): type is (typeof socketOwners
 export function zapretUnqualifiedEgressReason(type: unknown): UnqualifiedEgressReason | undefined {
   switch (type) {
     case 'tor': return 'zapretDial.torEgress'
-    case 'naive': return 'zapretDial.naiveEgress'
     case 'call': return 'zapretDial.callEgress'
     case 'warp': case 'masque': return 'zapretDial.masqueEgress'
     case 'wireguard': case 'tailscale': case 'openconnect': case 'openvpn-client': return 'zapretDial.vpnEgress'
@@ -88,7 +87,7 @@ export function zapretEgress(rows: readonly EgressRow[], selected: string | Egre
     if (!isZapretSocketOwner(row.type)) return { state: 'unqualified' }
     if (row.type !== 'direct' && typeof row.detour === 'string' && row.detour) {
       // A separate, negotiated or plugin-owned socket is not resolved here.
-      if ('conflict' in outerSocket(row)) return { state: 'unqualified' }
+      if (row.type === 'naive' || 'conflict' in outerSocket(row)) return { state: 'unqualified' }
       proxied = true
       row = byTag.get(row.detour)
       continue
@@ -110,6 +109,16 @@ function xhttpNetwork(value: unknown): 'tcp' | 'quic' {
   return tls?.enabled === true && firstALPN === 'h3' ? 'quic' : 'tcp'
 }
 
+function isFixedNaiveIPv4(value: unknown): boolean {
+  if (typeof value !== 'string') return false
+  const parts = value.split('.')
+  if (parts.length !== 4 || parts.some(part => !/^(0|[1-9][0-9]{0,2})$/.test(part) || Number(part) > 255)) return false
+  const [first, second] = parts.map(Number)
+  // Match the Product's IPv4 unicast check without rejecting private peers.
+  return first !== 127 && !(first === 169 && second === 254) && !(first >= 224 && first <= 239) &&
+    value !== '0.0.0.0' && value !== '255.255.255.255'
+}
+
 function outerSocket(dial: Record<string, unknown>): { network: 'tcp' | 'udp' | 'quic' | 'tcp+udp' | 'shadowsocks-plugin' | 'mieru-tcp' | 'mieru-udp' } | { conflict: ZapretOutboundConflict } {
   const uot = dial.udp_over_tcp === true || enabledOption(dial.udp_over_tcp)
   switch (dial.type) {
@@ -118,6 +127,11 @@ function outerSocket(dial: Record<string, unknown>): { network: 'tcp' | 'udp' | 
       if (dial.realm != null) return { conflict: 'zapretDial.realm' }
       return { network: 'quic' }
     case 'tuic': return { network: 'quic' }
+    case 'naive':
+      if (runtimeCapability(Data().capabilities, 'outbounds', 'naive')?.available !== true) return { conflict: 'zapretDial.naiveEgress' }
+      if (!isFixedNaiveIPv4(dial.server)) return { conflict: 'zapretDial.naiveEndpoint' }
+      if (dial.quic !== undefined && typeof dial.quic !== 'boolean') return { conflict: 'zapretDial.variableTransport' }
+      return { network: dial.quic === true ? 'quic' : 'tcp' }
     case 'trusttunnel': return { network: dial.quic === true ? 'quic' : 'tcp' }
     case 'mieru':
       if (dial.transport === 'TCP') return { network: 'mieru-tcp' }
