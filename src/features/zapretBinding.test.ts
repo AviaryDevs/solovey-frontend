@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { hasZapretComponent, isZapretDNSTransport, isZapretSocketOwner, zapretDialScope, zapretEgress, zapretOutboundConflict } from './zapretBinding'
+import { hasZapretComponent, isZapretDNSTransport, isZapretSocketOwner, zapretDialScope, zapretEgress, zapretOutboundConflict, zapretUnqualifiedEgressReason } from './zapretBinding'
 import en from '@/locales/en/zapretDial'
 import ru from '@/locales/ru/zapretDial'
 
@@ -14,6 +14,24 @@ describe('Zapret Dial Options', () => {
     expect(hasZapretComponent()).toBe(false)
     fixture.components = [{ id: 'zapret', installed: true, active: true, availableInBinary: true }]
     expect(hasZapretComponent()).toBe(true)
+  })
+
+  it('explains concrete unqualified paths without reporting them as socket owners', () => {
+    const unavailable = {
+      tor: 'torEgress', naive: 'naiveEgress', call: 'callEgress', masque: 'masqueEgress', warp: 'masqueEgress',
+      wireguard: 'vpnEgress', tailscale: 'vpnEgress', openconnect: 'vpnEgress', 'openvpn-client': 'vpnEgress',
+    } as const
+    for (const [type, key] of Object.entries(unavailable)) {
+      const row = { tag: type, type, server: 'proxy.example.test', server_port: 443 }
+      expect(isZapretSocketOwner(type)).toBe(false)
+      expect(zapretUnqualifiedEgressReason(type)).toBe(`zapretDial.${key}`)
+      expect(zapretOutboundConflict(row)).toBe(`zapretDial.${key}`)
+      expect(zapretDialScope(row)).toBeUndefined()
+      expect(zapretEgress([], row)).toEqual({ state: 'unqualified' })
+      expect(en.zapretDial[key]).toBeTruthy()
+      expect(ru.zapretDial[key]).toBeTruthy()
+    }
+    for (const type of ['direct', 'selector', 'http', 'unknown']) expect(zapretUnqualifiedEgressReason(type)).toBeUndefined()
   })
 
   it('derives status from the configured Direct or fixed proxy socket owner', () => {

@@ -61,23 +61,28 @@ for (const mode of ['classic', 'nexus']) {
   const socks = 'negotiated-socks5-relay'
   const mieru = 'qualified-mieru-ranges'
   const sudoku = 'qualified-sudoku-tcp'
+  const tor = 'native-tor-relays'
   const strategy = 'outer-strategy'
   const credential = { intent: 'replace', value: 'editor-fixture' }
 
-  const setupOuterSocketEditor = async (page: Page) => {
+  const setupOuterSocketEditor = async (page: Page, initiallyEnabled = false) => {
     await page.addInitScript(layout => window.localStorage.setItem('sui:ui:mode', layout), mode)
     await login(page)
     await enableComponent(page, 'zapret')
-    let enabled = false
+    let enabled = initiallyEnabled
     let ready = true
+    let zapretPresent = true
     let httpMark = '0x000'
     await page.route(/\/api\/load(?:\?|$)/, async route => {
       const response = await route.fetch()
       const body = await response.json()
+      if (!zapretPresent && Array.isArray(body.obj?.components)) {
+        body.obj.components = body.obj.components.filter((component: { id: string }) => component.id !== 'zapret')
+      }
       // Supply capabilities missing from the browser fixture's Core build.
       // Installed provider tests cover the sockets separately.
       for (const fact of body.obj?.capabilities?.facts ?? []) {
-        if (fact.category === 'outbounds' && ['hysteria', 'hysteria2', 'tuic', 'mieru', 'sudoku'].includes(fact.type)) {
+        if (fact.category === 'outbounds' && ['hysteria', 'hysteria2', 'tuic', 'mieru', 'sudoku', 'tor'].includes(fact.type)) {
           Object.assign(fact, { registered: true, compiled: true, available: true })
         }
       }
@@ -101,6 +106,7 @@ for (const mode of ['classic', 'nexus']) {
           transport: 'UDP', username: 'fixture-user', password: credential },
         { id: 98_011, tag: sudoku, type: 'sudoku', server: '203.0.113.2', server_port: 19463,
           http_mask: { enabled: true, mode: 'ws' }, key: credential },
+        { id: 98_012, tag: tor, type: 'tor' },
       )
       await route.fulfill({ response, json: body })
     })
@@ -133,8 +139,31 @@ for (const mode of ['classic', 'nexus']) {
     const setReady = (value: boolean) => {
       ready = value
     }
-    return { editor, toggle, edit, saves, setReady }
+    const hideZapretComponent = () => { zapretPresent = false }
+    return { editor, toggle, edit, saves, setReady, hideZapretComponent }
   }
+
+  test(`${mode} explains unqualified Tor egress and can turn off an existing binding`, async ({ page }) => {
+    const { editor, toggle, edit, saves, hideZapretComponent } = await setupOuterSocketEditor(page, true)
+    const torReason = editor.getByText(/Tor chooses remote relays at runtime/)
+    await edit(tor)
+    await expect(torReason).toBeVisible()
+    await expect(toggle).toHaveCount(0)
+    await expect(editor.getByRole('button', { name: 'Save', exact: true })).toBeEnabled()
+
+    hideZapretComponent()
+    await edit(tor)
+    await expect(torReason).toHaveCount(0)
+    await expect(toggle).toHaveCount(0)
+
+    await edit(http)
+    await expect(toggle).toBeChecked()
+    await expect(editor.getByText(/An existing binding can still be turned off/)).toBeVisible()
+    await toggle.uncheck()
+    await expect(toggle).toBeDisabled()
+    await editor.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect.poll(() => saves.at(-1)).toMatchObject({ tag: http, zapret: { outboundRef: http, strategyRef: strategy, enabled: false } })
+  })
 
   test(`${mode} binds a fixed HTTP proxy while preserving SOCKS relay and Selector restrictions`, async ({ page }) => {
     const { editor, toggle, edit, saves, setReady } = await setupOuterSocketEditor(page)

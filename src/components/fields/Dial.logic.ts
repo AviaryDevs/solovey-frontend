@@ -2,7 +2,7 @@ import { defineComponent } from 'vue'
 import Data from '@/store/modules/data'
 import DomainResolver from '@/components/fields/DomainResolver.vue'
 import ZapretEgressStatus from '@/components/fields/ZapretEgressStatus.vue'
-import { hasZapretComponent, isZapretDNSTransport, isZapretSocketOwner, readZapretSummary, zapretDialScope, zapretOutboundConflict, type ZapretCatalogSummary } from '@/features/zapretBinding'
+import { hasZapretComponent, isZapretDNSTransport, isZapretSocketOwner, readZapretSummary, zapretDialScope, zapretOutboundConflict, zapretUnqualifiedEgressReason, type ZapretCatalogSummary } from '@/features/zapretBinding'
 
 export default defineComponent({
   props: ['dial', 'mode', 'context', 'showDomainResolver', 'domainResolverTags'],
@@ -29,6 +29,10 @@ export default defineComponent({
     zapretEditor(): boolean { return this.context === 'outbound' && isZapretSocketOwner(this.dial.type) },
     hasZapret(): boolean { return hasZapretComponent() },
     showZapretBinding(): boolean { return this.zapretEditor && (Boolean(this.dial.zapret) || this.hasZapret && !this.dial.detour) },
+    zapretUnqualifiedReason(): string | undefined {
+      if (!this.hasZapret || (this.context !== 'outbound' && this.context !== 'endpoint')) return undefined
+      return zapretUnqualifiedEgressReason(this.dial.type)
+    },
     showZapretEgress(): boolean {
       return this.hasZapret && Boolean(this.dial.detour) && (this.dnsTransport || this.zapretEditor && !this.showZapretBinding)
     },

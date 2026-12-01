@@ -36,7 +36,7 @@
         <OpenConnectEndpoint v-if="endpoint.type == epTypes.OpenConnect" :data="endpoint" :available="capabilityState.allowed" />
         <Listen v-if="endpoint.type == epTypes.OpenVPNServer" :data="endpoint" :in-tags="[]" />
         <OpenVPNClient v-if="endpoint.type == epTypes.OpenVPNClient || endpoint.type == epTypes.OpenVPNServer" :data="endpoint" :available="capabilityState.allowed" />
-        <Dial v-if="endpoint.type != epTypes.OpenVPNServer" :dial="endpoint" />
+        <Dial v-if="endpoint.type != epTypes.OpenVPNServer" :dial="endpoint" context="endpoint" />
     </CapabilitySurface>
   </form-shell>
 </template>
