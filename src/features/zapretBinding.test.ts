@@ -2,8 +2,9 @@ import { describe, expect, it, vi } from 'vitest'
 import { hasZapretComponent, isZapretDNSTransport, isZapretSocketOwner, zapretDialScope, zapretEgress, zapretOutboundConflict, zapretUnqualifiedEgressReason } from './zapretBinding'
 import en from '@/locales/en/zapretDial'
 import ru from '@/locales/ru/zapretDial'
+import type { RuntimeCapabilities } from '@/types/runtimeCapabilities'
 
-const fixture = vi.hoisted(() => ({ components: [] as object[] }))
+const fixture = vi.hoisted(() => ({ components: [] as object[], capabilities: undefined as RuntimeCapabilities | undefined }))
 vi.mock('@/store/modules/data', () => ({ default: () => fixture }))
 vi.mock('@/plugins/httputil', () => ({ default: { get: vi.fn() } }))
 
@@ -18,7 +19,7 @@ describe('Zapret Dial Options', () => {
 
   it('explains concrete unqualified paths without reporting them as socket owners', () => {
     const unavailable = {
-      tor: 'torEgress', naive: 'naiveEgress', call: 'callEgress', masque: 'masqueEgress', warp: 'masqueEgress',
+      tor: 'torEgress', call: 'callEgress', masque: 'masqueEgress', warp: 'masqueEgress',
       wireguard: 'vpnEgress', tailscale: 'vpnEgress', openconnect: 'vpnEgress', 'openvpn-client': 'vpnEgress',
     } as const
     for (const [type, key] of Object.entries(unavailable)) {
@@ -32,6 +33,30 @@ describe('Zapret Dial Options', () => {
       expect(ru.zapretDial[key]).toBeTruthy()
     }
     for (const type of ['direct', 'selector', 'http', 'unknown']) expect(zapretUnqualifiedEgressReason(type)).toBeUndefined()
+  })
+
+  it('projects only the fixed IPv4 Naive socket of a native Cronet Core', () => {
+    const naive = { type: 'naive', tag: 'proxy', server: '10.23.0.2', server_port: 8443 }
+    const capability = { category: 'outbounds', type: 'naive', runtimeType: 'naive', known: true, contextSupported: true,
+      registered: true, compiled: true, available: true }
+    expect(isZapretSocketOwner(naive.type)).toBe(true)
+    expect(zapretOutboundConflict(naive)).toBe('zapretDial.naiveEgress')
+    expect(zapretEgress([], naive)).toEqual({ state: 'unqualified' })
+    fixture.capabilities = { schema: 'solovey-ui/entity-capabilities/v1', componentProfile: 'full', facts: [capability] }
+    try {
+      expect(zapretDialScope(naive)).toBe('zapretDial.outerProxyTCP')
+      expect(zapretDialScope({ ...naive, quic: true, network: 'tcp' })).toBe('zapretDial.outerProxyQUIC')
+      expect(zapretOutboundConflict({ ...naive, quic: 'true' })).toBe('zapretDial.variableTransport')
+      for (const server of ['proxy.example.test', '2001:db8::2', '127.0.0.1', '169.254.1.1', '224.0.0.1', '0.0.0.0', '255.255.255.255', '10.023.0.2']) {
+        expect(zapretOutboundConflict({ ...naive, server })).toBe('zapretDial.naiveEndpoint')
+      }
+      expect(zapretOutboundConflict({ ...naive, server_port: undefined })).toBe('zapretDial.fixedEndpoint')
+      expect(zapretOutboundConflict({ ...naive, detour: 'underlay' })).toBe('zapretDial.detoured')
+      expect(zapretEgress([{ tag: 'underlay', type: 'direct' }], { ...naive, detour: 'underlay' })).toEqual({ state: 'unqualified' })
+      expect(zapretEgress([], naive)).toMatchObject({ state: 'known', kind: 'proxy', tag: 'proxy' })
+    } finally {
+      fixture.capabilities = undefined
+    }
   })
 
   it('derives status from the configured Direct or fixed proxy socket owner', () => {
