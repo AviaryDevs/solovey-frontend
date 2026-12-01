@@ -92,6 +92,30 @@ describe('Zapret Dial Options', () => {
     expect(zapretOutboundConflict({ type: 'direct', protect_path: '' })).toBe('zapretDial.protectPathConflict')
   })
 
+  it('traces MASQUE L4 relay egress without attributing profile registration to it', () => {
+    const relay = { type: 'direct', tag: 'relay', zapret: { outboundRef: 'relay', enabled: true, strategyRef: 'relay-udp' } }
+    const profile = { type: 'direct', tag: 'profile', zapret: { outboundRef: 'profile', enabled: true, strategyRef: 'profile-tcp' } }
+    const masque = { type: 'masque', tag: 'tunnel', use_l4_proxy: true, use_http2: true, detour: relay.tag, profile: { detour: profile.tag } }
+    const capability = { category: 'outbounds', type: 'masque', runtimeType: 'masque', known: true, contextSupported: true,
+      registered: true, compiled: true, available: true }
+    const rows = [relay, profile]
+    expect(zapretEgress(rows, masque)).toEqual({ state: 'unqualified' })
+    fixture.capabilities = { schema: 'solovey-ui/entity-capabilities/v1', componentProfile: 'full', facts: [capability] }
+    try {
+      expect(zapretEgress(rows, masque)).toEqual({ state: 'known', tag: relay.tag, kind: 'direct', proxied: true, binding: relay.zapret, masqueRelay: true })
+      expect(zapretEgress([{ ...relay, zapret: { ...relay.zapret, enabled: false } }, profile], masque)).toMatchObject({ state: 'known', tag: relay.tag, binding: undefined, masqueRelay: true })
+      expect(zapretEgress(rows, { ...masque, use_l4_proxy: false })).toEqual({ state: 'unqualified' })
+      expect(zapretEgress(rows, { ...masque, detour: '' })).toEqual({ state: 'unqualified' })
+      expect(zapretEgress([profile], masque)).toEqual({ state: 'unresolved' })
+      expect(zapretEgress([...rows, relay], masque)).toEqual({ state: 'unresolved' })
+      expect(zapretEgress([{ ...relay, type: 'socks' }, profile], masque)).toEqual({ state: 'unqualified' })
+      expect(isZapretSocketOwner(masque.type)).toBe(false)
+      expect(zapretOutboundConflict(masque)).toBe('zapretDial.masqueEgress')
+    } finally {
+      fixture.capabilities = undefined
+    }
+  })
+
   it('lets the installed Host validate source addresses and interface together', () => {
     const bound = { type: 'direct', bind_interface: 'eth0', inet4_bind_address: '198.18.0.5', inet6_bind_address: '2001:db8:1::5' }
     expect(zapretOutboundConflict(bound)).toBeUndefined()
