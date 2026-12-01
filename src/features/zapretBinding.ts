@@ -2,6 +2,7 @@ import HttpUtils from '@/plugins/httputil'
 import Data from '@/store/modules/data'
 import { isNativeTCPTransportDraft } from '@/types/transport'
 import { hasServerPortRanges } from '@/types/outbounds'
+import { runtimeCapability, type RuntimeCapabilities } from '@/types/runtimeCapabilities'
 
 export interface ZapretBinding {
   outboundRef: string
@@ -34,7 +35,8 @@ export async function readZapretSummary(): Promise<ZapretCatalogSummary | undefi
   if (response.success) return response.obj as ZapretCatalogSummary
 }
 
-export function isZapretDNSTransport(type: unknown): boolean {
+export function isZapretDNSTransport(type: unknown, capabilities?: RuntimeCapabilities): boolean {
+  if (type === 'sdns') return runtimeCapability(capabilities, 'dns', type)?.available === true
   return type === 'tcp' || type === 'udp' || type === 'https' || type === 'tls' || type === 'quic' || type === 'h3'
 }
 

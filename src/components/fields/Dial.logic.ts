@@ -17,7 +17,7 @@ export default defineComponent({
       return [...(Data().outbounds ?? []).map((o:any) => o.tag), ...(Data().endpoints ?? []).map((e:any) => e.tag)]
         .filter(tag => this.context !== 'outbound' || tag !== this.dial.tag)
     },
-    dnsTransport(): boolean { return this.context === 'dns' && isZapretDNSTransport(this.dial.type) },
+    dnsTransport(): boolean { return this.context === 'dns' && isZapretDNSTransport(this.dial.type, Data().capabilities) },
     dnsTransportOptions(): { title: string; value: string }[] {
       const tags = this.dial.detour && !this.outTags.includes(this.dial.detour) ? [...this.outTags, this.dial.detour] : this.outTags
       return [{ title: String(this.$t('zapretDial.defaultTransport')), value: '' }, ...tags.map(value => ({ title: value, value }))]

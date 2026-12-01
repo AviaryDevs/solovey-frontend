@@ -101,6 +101,17 @@ describe('Zapret Dial Options', () => {
     for (const type of ['local', 'hosts', 'fakeip', 'resolved', undefined]) expect(isZapretDNSTransport(type)).toBe(false)
   })
 
+  it('offers the DNSCrypt transport control only when the selected Core supports it', () => {
+    const capability = { category: 'dns', type: 'sdns', runtimeType: 'sdns', known: true, contextSupported: true, registered: true, compiled: true, available: true }
+    const snapshot = { schema: 'solovey-ui/entity-capabilities/v1' as const, componentProfile: 'full' as const, facts: [capability] }
+    expect(isZapretDNSTransport('sdns', snapshot)).toBe(true)
+    expect(isZapretDNSTransport('sdns', { ...snapshot, facts: [{ ...capability, registered: false, available: false }] })).toBe(false)
+    expect(isZapretDNSTransport('sdns')).toBe(false)
+    expect(isZapretDNSTransport('fallback', snapshot)).toBe(false)
+    expect(en.zapretDial.requiresDNSCryptUDP).toMatch(/does not retry over TCP/)
+    expect(ru.zapretDial.requiresDNSCryptUDP).toMatch(/Повтора по TCP нет/)
+  })
+
   it('projects Mieru port scopes and the fixed Sudoku TCP endpoint', () => {
     const endpoint = { server: 'proxy.example.test', server_port: 443 }
     const mieru = { ...endpoint, type: 'mieru' }
