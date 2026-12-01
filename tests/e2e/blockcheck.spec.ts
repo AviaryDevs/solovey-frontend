@@ -95,6 +95,11 @@ for (const layout of ['classic', 'nexus']) {
 
   test(`${layout} explains retained BlockCheck observations without inventing endpoint TCP`, async ({ page }, info) => {
     await page.addInitScript(value => window.localStorage.setItem('sui:ui:mode', value), layout)
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText: async (value: string) => sessionStorage.setItem('fixture-clipboard', value) },
+      })
+    })
     if (layout === 'nexus') await page.setViewportSize({ width: 390, height: 844 })
     await login(page)
     await enableComponent(page, 'blockcheck')
@@ -184,6 +189,17 @@ for (const layout of ['classic', 'nexus']) {
     await expect(workflow.locator('[data-stage="tcp"][data-availability="unconfirmed"]').first()).toBeVisible()
     await expect(workflow.getByText(/endpoint TCP handshake was not observed/)).toBeVisible()
     await expect(workflow.getByText('voice.fixture.example', { exact: true })).toBeVisible()
+    await workflow.getByRole('button', { name: 'Copy redacted results', exact: true }).click()
+    const clipboard = () => page.evaluate(() => sessionStorage.getItem('fixture-clipboard'))
+    await expect.poll(clipboard).not.toBeNull()
+    const copied = JSON.parse(await clipboard() ?? '{}')
+    expect(copied.path).toEqual({ mode: 'OUTBOUND' })
+    expect(copied.pathEvidence).toEqual({ scope: 'outbound-proxy-connect' })
+    expect(copied.job).toEqual({ phase: 'COMPLETED' })
+    expect(copied.durationMs).toBe(5000)
+    expect(copied.results[0]).toMatchObject({ probe: 'https', stage: 'http', status: 'http_response', httpStatus: 204, tlsVerified: true })
+    expect(copied).not.toHaveProperty('groupId')
+    expect(copied.results[0]).not.toHaveProperty('targetRef')
     const losesWidth = await workflow.evaluate(element => element.scrollWidth > element.clientWidth + 1)
     expect(losesWidth).toBe(false)
     await workflow.locator('#blockcheck-results').scrollIntoViewIfNeeded()
