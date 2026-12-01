@@ -1,10 +1,10 @@
 {
   "schema": "solovey.frontend-qualification-input/v1",
-  "productSource": "84cb525edce0c36798c1f473fd7fee661e9d0628",
-  "archiveSource": "84cb525edce0c36798c1f473fd7fee661e9d0628",
-  "url": "https://raw.githubusercontent.com/MalenkiySolovey/solovey-ui/84cb525edce0c36798c1f473fd7fee661e9d0628/tests/fixtures/frontend-build-inputs/6ef63c0602688865a9a0103ab8893abaf6e9e197a6b0bfd93d15545e049109ca.json.gz",
-  "archiveSHA256": "475dfa6446d2825c821230b165bc1bbd6473b26fc17f68226aaa9a76e85c9447",
-  "manifestSHA256": "6ef63c0602688865a9a0103ab8893abaf6e9e197a6b0bfd93d15545e049109ca",
+  "productSource": "09009fe718d75c74f4bcd080c562d4a01140aedb",
+  "archiveSource": "09009fe718d75c74f4bcd080c562d4a01140aedb",
+  "url": "https://raw.githubusercontent.com/MalenkiySolovey/solovey-ui/09009fe718d75c74f4bcd080c562d4a01140aedb/tests/fixtures/frontend-build-inputs/54845f3bdb8d6302f7db06ce7dd553662bc7e022f824a83c1b71cf53d90f5479.json.gz",
+  "archiveSHA256": "600d04e9c88a3c46fc50ebd6e6688fc1de12147b9b6a7fffc4433227d97e7ad9",
+  "manifestSHA256": "54845f3bdb8d6302f7db06ce7dd553662bc7e022f824a83c1b71cf53d90f5479",
   "backend": {
     "module": "github.com/MalenkiySolovey/solovey-backend",
     "version": "v0.1.5",
