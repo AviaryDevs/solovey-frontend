@@ -176,11 +176,14 @@ for (const mode of ['classic', 'nexus']) {
     await page.route(/\/api\/load(?:\?|$)/, async route => {
       const response = await route.fetch()
       const data = await response.json()
-      data.obj.capabilities.facts = data.obj.capabilities.facts.filter((fact: { category: string; type: string }) =>
-        fact.category !== 'outbounds' || fact.type !== 'masque')
-      data.obj.capabilities.facts.push({ category: 'outbounds', type: 'masque', runtimeType: 'masque', known: true,
-        contextSupported: true, registered: true, compiled: true, available: true })
-      data.obj.outbounds.push(
+      const facts = data.obj?.capabilities?.facts
+      if (Array.isArray(facts)) {
+        data.obj.capabilities.facts = facts.filter(fact => fact.category !== 'outbounds' || fact.type !== 'masque')
+        data.obj.capabilities.facts.push({ category: 'outbounds', type: 'masque', runtimeType: 'masque', known: true,
+          contextSupported: true, registered: true, compiled: true, available: true })
+      }
+      // Incremental loads can omit unchanged sections.
+      if (Array.isArray(data.obj?.outbounds)) data.obj.outbounds.push(
         { id: 98_020, type: 'masque', tag, use_l4_proxy: true, detour: relay.outboundRef, profile: { detour: profile.outboundRef } },
         { id: 98_021, type: 'direct', tag: relay.outboundRef, zapret: relay },
         { id: 98_022, type: 'direct', tag: profile.outboundRef, zapret: profile },
