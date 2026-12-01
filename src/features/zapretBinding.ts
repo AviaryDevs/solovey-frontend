@@ -9,10 +9,14 @@ export interface ZapretBinding {
   strategyRef: string
 }
 
+type UnqualifiedEgressReason = 'zapretDial.torEgress' | 'zapretDial.naiveEgress' | 'zapretDial.callEgress' |
+  'zapretDial.vpnEgress' | 'zapretDial.masqueEgress'
+
 export type ZapretOutboundConflict = 'zapretDial.detoured' | 'zapretDial.markConflict' | 'zapretDial.namespaceConflict' |
   'zapretDial.protectPathConflict' | 'zapretDial.realm' |
   'zapretDial.fixedEndpoint' | 'zapretDial.noSocket' |
-  'zapretDial.variableTransport' | 'zapretDial.xhttpDownload' | 'zapretDial.socksRelay' | 'zapretDial.shadowsocksPlugin' | 'zapretDial.mieruTransport'
+  'zapretDial.variableTransport' | 'zapretDial.xhttpDownload' | 'zapretDial.socksRelay' | 'zapretDial.shadowsocksPlugin' | 'zapretDial.mieruTransport' |
+  UnqualifiedEgressReason
 
 export interface ZapretCatalogSummary {
   ready: boolean
@@ -38,6 +42,16 @@ const socketOwners = ['direct', 'http', 'hysteria', 'hysteria2', 'tuic', 'vless'
 
 export function isZapretSocketOwner(type: unknown): type is (typeof socketOwners)[number] {
   return socketOwners.some(owner => owner === type)
+}
+
+export function zapretUnqualifiedEgressReason(type: unknown): UnqualifiedEgressReason | undefined {
+  switch (type) {
+    case 'tor': return 'zapretDial.torEgress'
+    case 'naive': return 'zapretDial.naiveEgress'
+    case 'call': return 'zapretDial.callEgress'
+    case 'warp': case 'masque': return 'zapretDial.masqueEgress'
+    case 'wireguard': case 'tailscale': case 'openconnect': case 'openvpn-client': return 'zapretDial.vpnEgress'
+  }
 }
 
 type EgressRow = Record<string, unknown> & { tag?: string; type?: string; zapret?: ZapretBinding }
@@ -175,7 +189,7 @@ function zapretAcceptsRoutingMark(value: unknown): boolean {
 }
 
 export function zapretOutboundConflict(dial: Record<string, unknown>): ZapretOutboundConflict | undefined {
-  if (!isZapretSocketOwner(dial.type)) return 'zapretDial.noSocket'
+  if (!isZapretSocketOwner(dial.type)) return zapretUnqualifiedEgressReason(dial.type) ?? 'zapretDial.noSocket'
   if (dial.detour) return 'zapretDial.detoured'
   if (dial.protect_path !== undefined) return 'zapretDial.protectPathConflict'
   if (!zapretAcceptsRoutingMark(dial.routing_mark)) return 'zapretDial.markConflict'

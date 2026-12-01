@@ -39,6 +39,11 @@
         </v-alert>
       </v-col>
     </v-row>
+    <v-row v-if="zapretUnqualifiedReason">
+      <v-col cols="12">
+        <v-alert type="info" density="compact" variant="tonal">{{ $t(zapretUnqualifiedReason) }}</v-alert>
+      </v-col>
+    </v-row>
     <v-row>
       <v-col cols="12" sm="6" md="4" v-if="optionIPV4">
         <v-text-field
