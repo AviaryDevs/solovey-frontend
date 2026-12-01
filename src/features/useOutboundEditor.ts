@@ -55,6 +55,7 @@ export default defineComponent({
       link: "",
       loading: false,
       snapshot: "",
+      bindingRevision: undefined as string | undefined,
       limiterEditorValid: true,
       NativeLimiterTypes,
       outTypes: OutTypes,
@@ -65,8 +66,10 @@ export default defineComponent({
   methods: {
     updateData(id: number) {
       this.limiterEditorValid = true
+      this.bindingRevision = undefined
       if (id > 0) {
-        const newData = JSON.parse(this.$props.data)
+        const { zapretBindingRevision, ...newData } = JSON.parse(this.$props.data)
+        if (typeof zapretBindingRevision === 'string') this.bindingRevision = zapretBindingRevision
         this.storedCapabilityType = newData.type
         this.outbound = createOutbound(newData.type, newData)
         this.title = "edit"
@@ -103,7 +106,11 @@ export default defineComponent({
         const draft = serializeOutboundCredentialDraft(this.outbound)
         // Native TCP has no transport object in the provider configuration.
         if ([OutTypes.VLESS, OutTypes.VMess, OutTypes.Trojan].includes(draft.type) && isNativeTCPTransportDraft(draft.transport)) delete draft.transport
-        const success = await Data().save("outbounds", this.$props.id == 0 ? "new" : "edit", draft)
+        const action = this.$props.id == 0 ? "new" : "edit"
+        const payload = action === "edit" && this.bindingRevision !== undefined
+          ? { ...draft, zapretBindingRevision: this.bindingRevision }
+          : draft
+        const success = await Data().save("outbounds", action, payload)
         if (success) this.closeModal()
       } finally {
         this.loading = false

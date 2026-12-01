@@ -157,6 +157,31 @@ describe('shared editor save review', () => {
     expect(srv.saveReasons).toEqual([])
   })
 
+  it('uses the original Zapret revision on update but not create or an old backend', async () => {
+    const initial = { id: 1, tag: 'exit', type: 'direct', zapret: { outboundRef: 'exit', enabled: false, strategyRef: 'before' } }
+    const revision = 'a'.repeat(64)
+    const current = mount(Outbound, { id: initial.id, data: JSON.stringify({ ...initial, zapretBindingRevision: revision }) })
+    current.updateData(initial.id)
+    expect(current.outbound).not.toHaveProperty('zapretBindingRevision')
+    current.outbound.zapret.strategyRef = 'after'
+    await current.saveChanges()
+    expect(store.save).toHaveBeenLastCalledWith('outbounds', 'edit', expect.objectContaining({
+      zapretBindingRevision: revision, zapret: { ...initial.zapret, strategyRef: 'after' },
+    }))
+
+    const oldBackend = mount(Outbound, { id: initial.id, data: JSON.stringify(initial) })
+    oldBackend.updateData(initial.id)
+    await oldBackend.saveChanges()
+    expect(store.save.mock.lastCall?.[1]).toBe('edit')
+    expect(store.save.mock.lastCall?.[2]).not.toHaveProperty('zapretBindingRevision')
+
+    const create = mount(Outbound, { data: JSON.stringify({ ...initial, zapretBindingRevision: revision }) })
+    create.updateData(0)
+    await create.saveChanges()
+    expect(store.save.mock.lastCall?.[1]).toBe('new')
+    expect(store.save.mock.lastCall?.[2]).not.toHaveProperty('zapretBindingRevision')
+  })
+
   it('TLS explains the rendered Reality handshake port without rewriting the draft', async () => {
     const onSave = vi.fn()
     const vm = mount(Tls, { onSave })
