@@ -167,6 +167,51 @@ for (const mode of ['classic', 'nexus']) {
     await expect.poll(() => saves.at(-1)).toMatchObject({ tag: http, zapret: { outboundRef: http, strategyRef: strategy, enabled: false } })
   })
 
+  test(`${mode} distinguishes the MASQUE L4 relay binding from profile registration`, async ({ page }) => {
+    await page.addInitScript(layout => window.localStorage.setItem('sui:ui:mode', layout), mode)
+    const tag = 'masque-split-egress'
+    const relay = { outboundRef: 'masque-relay-direct', strategyRef: 'relay-udp', enabled: true }
+    const profile = { outboundRef: 'masque-profile-direct', strategyRef: 'profile-tcp', enabled: true }
+    // Only the configured references are projected here; the native socket is tested separately.
+    await page.route(/\/api\/load(?:\?|$)/, async route => {
+      const response = await route.fetch()
+      const data = await response.json()
+      data.obj.capabilities.facts = data.obj.capabilities.facts.filter((fact: { category: string; type: string }) =>
+        fact.category !== 'outbounds' || fact.type !== 'masque')
+      data.obj.capabilities.facts.push({ category: 'outbounds', type: 'masque', runtimeType: 'masque', known: true,
+        contextSupported: true, registered: true, compiled: true, available: true })
+      data.obj.outbounds.push(
+        { id: 98_020, type: 'masque', tag, use_l4_proxy: true, detour: relay.outboundRef, profile: { detour: profile.outboundRef } },
+        { id: 98_021, type: 'direct', tag: relay.outboundRef, zapret: relay },
+        { id: 98_022, type: 'direct', tag: profile.outboundRef, zapret: profile },
+      )
+      await route.fulfill({ response, json: data })
+    })
+    await page.route(`**/${strategies}`, route => route.fulfill({ json: { success: true, msg: '', obj: {
+      ready: true,
+      catalog: { records: { [relay.strategyRef]: { name: 'Relay strategy' }, [profile.strategyRef]: { name: 'Profile strategy' } } },
+      references: [{ ...relay, state: 'applied' }, { ...profile, state: 'applied' }],
+    } } }))
+    await login(page)
+    await enableComponent(page, 'zapret')
+    await page.goto('outbounds')
+    if (mode === 'nexus') await page.getByRole('textbox', { name: 'Search', exact: true }).fill(tag)
+    const row = (mode === 'classic' ? page.locator('.outbounds__card') : page.getByRole('row'))
+      .filter({ has: page.getByText(tag, { exact: true }) })
+    await row.getByRole('button', { name: 'Edit', exact: true }).click()
+    const editor = page.getByRole('dialog')
+    const relayBinding = editor.getByText(`Zapret via ${relay.outboundRef} · Relay strategy`, { exact: true })
+    await expect(relayBinding).toBeVisible()
+    await expect(editor.getByText('MASQUE relay (QUIC/UDP) only. Profile registration has a separate route.')).toBeVisible()
+    await expect(editor.getByText('Outbound binding applied; packet matches are not shown here.')).toBeVisible()
+    await expect(editor.getByText(/Zapret via .*masque-profile-direct/)).toHaveCount(0)
+    await expect(editor.getByLabel('Zapret', { exact: true })).toHaveCount(0)
+
+    await editor.getByLabel('L4 proxy mode', { exact: true }).uncheck()
+    await expect(relayBinding).toHaveCount(0)
+    await expect(editor.getByText('No direct Zapret binding for this MASQUE path.')).toBeVisible()
+  })
+
   test(`${mode} binds a fixed HTTP proxy while preserving SOCKS relay and Selector restrictions`, async ({ page }) => {
     const { editor, toggle, edit, saves, setReady } = await setupOuterSocketEditor(page)
     await edit(http)
