@@ -39,6 +39,7 @@ export default { zapretDial: {
     unresolved: 'The configured detour does not resolve to a unique egress.', unqualified: 'No qualified Zapret socket owner is known for this path.' },
   requiresTCP: 'The strategy must cover TCP for the resolver port and IP family.',
   requiresUDPAndTCP: 'The strategy must cover UDP and TCP on the same resolver port and IP family. Truncated replies are retried over TCP.',
+  requiresDNSCryptUDP: 'The strategy must cover UDP for the resolver port and IP family in the DNSCrypt stamp. This transport does not retry over TCP.',
   requiresQUIC: 'Requires a QUIC/UDP strategy for the resolver port.',
   states: { off: 'Outbound binding off.', applied: 'Outbound binding applied; packet matches are not shown here.', pending: 'Desired binding differs from the applied binding.', blocked: 'No verified live binding for this outbound.' },
 } }

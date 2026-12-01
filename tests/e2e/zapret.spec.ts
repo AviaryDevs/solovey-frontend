@@ -257,7 +257,7 @@ for (const mode of ['classic', 'nexus']) {
     }
   })
 
-  test(`${mode} preserves Direct source binds and exposes plain DNS detours`, async ({ page }) => {
+  test(`${mode} preserves Direct source binds and explains DNS detour coverage`, async ({ page }) => {
     await page.addInitScript(layout => window.localStorage.setItem('sui:ui:mode', layout), mode)
     await login(page)
     await enableComponent(page, 'zapret')
@@ -274,6 +274,14 @@ for (const mode of ['classic', 'nexus']) {
         inet4_bind_address: '198.18.0.5', inet6_bind_address: '2001:db8:1::5', routing_mark: '0x000', netns: '',
         zapret: { outboundRef: direct, strategyRef: strategy, enabled },
       })
+      // The shared browser fixture can use Official. Model an available
+      // Extended DNSCrypt capability without running a resolver in the browser.
+      const facts = body.obj?.capabilities?.facts
+      if (Array.isArray(facts)) {
+        body.obj.capabilities.facts = facts.filter(fact => fact.category !== 'dns' || fact.type !== 'sdns')
+        body.obj.capabilities.facts.push({ category: 'dns', type: 'sdns', runtimeType: 'sdns', known: true,
+          contextSupported: true, registered: true, compiled: true, available: true })
+      }
       await route.fulfill({ response, json: body })
     })
     await page.route(`**/${strategies}`, route => route.fulfill({ json: { success: true, msg: '', obj: {
@@ -299,7 +307,11 @@ for (const mode of ['classic', 'nexus']) {
     const dns = page.getByRole('dialog').filter({ hasText: 'Add DNS Server' })
     const type = dns.getByRole('combobox', { name: 'Type', exact: true })
     const transport = dns.getByRole('combobox', { name: 'Transport via', exact: true })
-    for (const protocol of ['tcp', 'udp']) {
+    for (const [protocol, coverage] of [
+      ['tcp', /must cover TCP for the resolver port/],
+      ['udp', /Truncated replies are retried over TCP/],
+      ['sdns', /UDP for the resolver port and IP family in the DNSCrypt stamp.*does not retry over TCP/],
+    ] as const) {
       await type.press('Enter')
       await page.getByRole('option', { name: protocol, exact: true }).click()
       await expect(transport).toHaveCount(1)
@@ -307,7 +319,7 @@ for (const mode of ['classic', 'nexus']) {
       await transport.press('Enter')
       await page.getByRole('option', { name: direct, exact: true }).click()
       await expect(dns.getByText(/Outbound binding applied; packet matches are not shown here/)).toBeVisible()
-      await expect(dns.getByText(protocol === 'udp' ? /Truncated replies are retried over TCP/ : /must cover TCP for the resolver port/)).toBeVisible()
+      await expect(dns.getByText(coverage)).toBeVisible()
       await expect(dns.getByRole('combobox', { name: 'Zapret strategy', exact: true })).toHaveCount(0)
       await transport.press('Enter')
       await page.getByRole('option', { name: 'Default transport', exact: true }).click()

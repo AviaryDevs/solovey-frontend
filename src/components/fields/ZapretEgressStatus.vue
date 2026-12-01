@@ -44,6 +44,7 @@ const coverage = computed(() => {
   if (props.selected !== egress.value.tag) return 'zapretDial.dnsDelegated'
   switch (props.dnsType) {
     case 'udp': return 'zapretDial.requiresUDPAndTCP'
+    case 'sdns': return 'zapretDial.requiresDNSCryptUDP'
     case 'quic': case 'h3': return 'zapretDial.requiresQUIC'
     default: return 'zapretDial.requiresTCP'
   }
