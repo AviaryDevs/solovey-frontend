@@ -7,6 +7,10 @@
         <v-col cols="12" sm="6"><SecretCredentialField v-model="data.profile.auth_token" :available="available" :label="$t('nativeMasque.authToken')" /></v-col>
         <v-col cols="12" sm="6"><SecretCredentialField v-model="data.profile.license_key" :available="available" :label="$t('nativeMasque.licenseKey')" /></v-col>
         <v-col cols="12" sm="6"><v-switch v-model="data.profile.recreate" :label="$t('nativeMasque.recreate')" color="primary" /></v-col>
+        <v-col cols="12">
+          <StrictSelect v-model="profileDetour" :items="profileDetours" :label="$t('nativeMasque.profileDetour')"
+            :disabled="!available" :error-messages="profileDetourInvalid ? [$t('nativeMasque.profileDetourInvalid')] : []" clearable />
+        </v-col>
       </v-row>
       <p class="mb-4">{{ $t('nativeMasque.transportHint') }}</p>
       <v-row>
@@ -51,9 +55,25 @@ import type { MASQUE } from '@/types/outbounds'
 import Data from '@/store/modules/data'
 import { runtimeCapability } from '@/types/runtimeCapabilities'
 import SecretCredentialField from '@/components/fields/SecretCredentialField.vue'
+import StrictSelect from '@/shared/ui/StrictSelect.vue'
 
 const props = defineProps<{ data: MASQUE }>()
 watchEffect(() => { props.data.profile ??= {}; props.data.tls ??= {} })
+const state = Data()
+const profileDetour = computed({
+  get: () => props.data.profile.detour,
+  set: (value: unknown) => {
+    if (typeof value === 'string' && value !== '') props.data.profile.detour = value
+    else if (value == null || value === '') delete props.data.profile.detour
+  },
+})
+const detourChoices = computed(() => [
+  ...state.outbounds.filter(row => !props.data.id || row.id !== props.data.id),
+  ...state.endpoints,
+].map(row => row.tag).filter(tag => tag !== props.data.tag))
+const profileDetourInvalid = computed(() => Boolean(profileDetour.value && !detourChoices.value.includes(profileDetour.value)))
+// Keep a saved missing reference visible and clearable without offering it to new drafts.
+const profileDetours = computed(() => profileDetourInvalid.value && profileDetour.value ? [...detourChoices.value, profileDetour.value] : detourChoices.value)
 const tls = computed(() => props.data.tls!)
 function tlsList(field: 'cipher_suites' | 'curve_preferences') {
   return computed({ get: () => {
@@ -70,5 +90,5 @@ function optionalNumber(field: 'port' | 'udp_initial_packet_size' | 'cwnd') {
   } })
 }
 const port = optionalNumber('port'), packetSize = optionalNumber('udp_initial_packet_size'), cwnd = optionalNumber('cwnd')
-const available = computed(() => runtimeCapability(Data().capabilities, 'outbounds', 'masque')?.available === true)
+const available = computed(() => runtimeCapability(state.capabilities, 'outbounds', 'masque')?.available === true)
 </script>
