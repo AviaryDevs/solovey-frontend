@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "references": {
+    "component-blockcheck.module": "github.com/AviaryDevs/solovey-component-blockcheck",
+    "component-fallback-html.module": "github.com/AviaryDevs/solovey-component-fallback-html",
+    "component-import-xui.module": "github.com/AviaryDevs/solovey-component-import-xui",
+    "component-observability-extra.module": "github.com/AviaryDevs/solovey-component-observability-extra",
+    "component-paid-subscriptions.module": "github.com/AviaryDevs/solovey-component-paid-subscriptions",
+    "component-remote-outbound-subscriptions.module": "github.com/AviaryDevs/solovey-component-remote-outbound-subscriptions",
+    "component-server-protection.module": "github.com/AviaryDevs/solovey-component-server-protection",
+    "component-telegram.module": "github.com/AviaryDevs/solovey-component-telegram",
+    "component-zapret.module": "github.com/AviaryDevs/solovey-component-zapret",
+    "frontend.repository": "AviaryDevs/solovey-frontend",
+    "product.fixtureRaw": "https://raw.githubusercontent.com/MalenkiySolovey/solovey-ui",
+    "product.fixtureRepository": "MalenkiySolovey/solovey-ui"
+  },
+  "registryProjectionSHA256": "6602dd4f516524fe4022e0e2cba4e7c6948cde7cef871d177148d9731b86ad95"
+}

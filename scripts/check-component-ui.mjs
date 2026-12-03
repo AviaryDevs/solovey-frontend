@@ -6,12 +6,13 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { verifyUIAPIInputs } from './component-source-integrity.mjs'
 import { prepareInputs } from './prepare-inputs.mjs'
+import { isFrontendPin } from './source-references.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 assert.equal(process.argv.length, 3, 'expected the component checkout directory')
 const component = fs.realpathSync(process.argv[2])
 const pin = JSON.parse(fs.readFileSync(path.join(component, 'HOST_UI_PIN.json'), 'utf8'))
-assert.equal(pin.repository, 'MalenkiySolovey/solovey-frontend')
+assert.ok(isFrontendPin(pin.repository), 'unapproved Frontend SDK identity')
 assert.equal(execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(), pin.sourceCommit, 'wrong Frontend checkout')
 execFileSync('git', ['diff', '--exit-code', 'HEAD'], { cwd: root, stdio: 'inherit' })
 verifyUIAPIInputs(root, component)

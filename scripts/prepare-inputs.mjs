@@ -4,16 +4,21 @@ import assert from 'node:assert/strict'
 import {fileURLToPath} from 'node:url'
 import {unpackFiles, writeFreshFiles, sha256} from './file-archive.mjs'
 import {readFrontendBuildInputs} from './component-build-inputs.mjs'
+import {originalProductRepository, productFixtureRepository, sourceReference} from './source-references.mjs'
 export const frontendRoot = fileURLToPath(new URL('../', import.meta.url))
 export async function prepareInputs(root = frontendRoot, archiveFilename) {
   const admission = JSON.parse(fs.readFileSync(path.join(root, 'qualification/inputs.json')))
   assert.equal(admission.schema, 'solovey.frontend-qualification-input/v1')
   assert.match(admission.archiveSource, /^[a-f0-9]{40}$/)
-  assert.equal(admission.url, 'https://raw.githubusercontent.com/MalenkiySolovey/solovey-ui/' + admission.archiveSource + '/tests/fixtures/frontend-build-inputs/' + admission.manifestSHA256 + '.json.gz', 'only immutable admitted Product inputs are allowed')
+  assert.match(admission.manifestSHA256, /^[a-f0-9]{64}$/)
+  const archivePath = `${admission.archiveSource}/tests/fixtures/frontend-build-inputs/${admission.manifestSHA256}.json.gz`
+  assert.equal(admission.url, `https://raw.githubusercontent.com/${originalProductRepository}/${archivePath}`, 'historical archive admission changed')
+  const raw = sourceReference('product.fixtureRaw')
+  assert.equal(raw, `https://raw.githubusercontent.com/${productFixtureRepository}`, 'unapproved fixture endpoint')
   let bytes
   if (archiveFilename) bytes = fs.readFileSync(archiveFilename)
   else {
-    const response = await fetch(admission.url, {signal: AbortSignal.timeout(60000), redirect: 'error'})
+    const response = await fetch(`${raw}/${archivePath}`, {signal: AbortSignal.timeout(60000), redirect: 'error'})
     assert.ok(response.ok, 'admitted Product input download failed: ' + response.status)
     bytes = Buffer.from(await response.arrayBuffer())
   }

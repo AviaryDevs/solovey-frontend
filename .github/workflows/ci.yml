@@ -78,10 +78,13 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+      - name: Resolve the historical Product fixture repository
+        id: fixture
+        run: node --input-type=module -e 'import {productFixtureRepository} from "./scripts/source-references.mjs"; console.log("repository=" + productFixtureRepository)' >> "$GITHUB_OUTPUT"
       - name: Pinned Product Backend integration fixture (never a build source)
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
-          repository: MalenkiySolovey/solovey-ui
+          repository: ${{ steps.fixture.outputs.repository }}
           ref: 779e907a6f3ec66978a2060697fd0dd66e238c8c
           path: .fixtures/product
           persist-credentials: false
