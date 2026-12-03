@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
+import {componentSourcePaths, isFrontendPin, originalProductRepository, productFixtureRepository} from './source-references.mjs'
 
 export const digest = bytes => createHash('sha256').update(bytes).digest('hex')
 const sourceKeys = ['id','module','version','sourceCommit','sourceTree','moduleChecksum','goModChecksum','manifestSHA256','frontendSHA256','files']
@@ -27,12 +28,16 @@ export function validateSourceLock(lock) {
   assert.equal(lock.schema, 'solovey.component-source-inputs/v1')
   assert.ok(Array.isArray(lock.sources) && lock.sources.length <= 64, 'invalid source input count')
   const ids = new Set()
+  const namespaces = new Set()
   for (const source of lock.sources) {
     strictKeys(source, sourceKeys)
     assert.match(source.id, /^[a-z0-9]+(?:-[a-z0-9]+)*$/)
     assert.ok(!ids.has(source.id), 'duplicate component source')
     ids.add(source.id)
-    assert.equal(source.module, `github.com/MalenkiySolovey/solovey-component-${source.id}`, 'unapproved component source owner')
+    const {canonical, legacy} = componentSourcePaths(source.id)
+    assert.ok(source.module === canonical || source.module === legacy, 'unapproved component source owner')
+    namespaces.add(source.module === canonical ? 'canonical' : 'historical')
+    assert.ok(namespaces.size === 1, 'mixed component source namespaces')
     assert.match(source.version, /^v0\.\d+\.\d+$|^v1\.\d+\.\d+$/, 'immutable module version required')
     for (const field of ['sourceCommit','sourceTree']) assert.match(source[field], /^[0-9a-f]{40}$/)
     for (const field of ['moduleChecksum','goModChecksum']) assert.match(source[field], /^h1:[A-Za-z0-9+/]{43}=$/)
@@ -123,8 +128,8 @@ export function regularSourceTree(directory) {
 
 export function verifyUIAPIInputs(frontendRoot, directory) {
   const pin = JSON.parse(fs.readFileSync(path.join(directory,'HOST_UI_PIN.json'), 'utf8'))
-  const frontendOwner = pin.repository === 'MalenkiySolovey/solovey-frontend'
-  assert.ok(frontendOwner || pin.repository === 'MalenkiySolovey/solovey-ui', 'unapproved UI API owner')
+  const frontendOwner = isFrontendPin(pin.repository)
+  assert.ok(frontendOwner || pin.repository === originalProductRepository || pin.repository === productFixtureRepository, 'unapproved UI API owner')
   assert.equal(pin.apiVersion, '1.0', 'unsupported UI contribution API')
   assert.match(pin.sourceCommit, /^[a-f0-9]{40}$/)
   const files = ['src/componentSystem/sdk.ts','package-lock.json','.node-version']

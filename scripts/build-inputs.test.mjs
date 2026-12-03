@@ -5,8 +5,9 @@ import path from 'node:path'
 import assert from 'node:assert/strict'
 import {fileURLToPath} from 'node:url'
 import {readFrontendBuildInputs, selectFrontendEntries, frontendAPIFiles} from './component-build-inputs.mjs'
-import {verifyUIAPIInputs} from './component-source-integrity.mjs'
+import {validateSourceLock, verifyUIAPIInputs} from './component-source-integrity.mjs'
 import {sha256} from './file-archive.mjs'
+import {componentSourcePaths, frontendRepository, originalFrontendRepository, originalProductRepository} from './source-references.mjs'
 const root = fileURLToPath(new URL('../', import.meta.url)), admission = JSON.parse(fs.readFileSync(path.join(root, 'qualification/inputs.json')))
 const fixtureComponent = 'fallback-html'
 const additiveOwnerFiles = [
@@ -48,7 +49,7 @@ for (const name of ['.node-version','package-lock.json','src/componentSystem/api
 test('verifies additive Import, Billing and DNS API pins without changing old inputs',()=>fixture(({frontend,temporary,read})=>{
   const directory=path.join(temporary,'new-component'), names=['src/componentSystem/sdk.ts','package-lock.json','.node-version']
   fs.mkdirSync(directory)
-  const pin={repository:'MalenkiySolovey/solovey-frontend',apiVersion:'1.0',sourceCommit:'a'.repeat(40),files:{}}
+  const pin={repository:frontendRepository,apiVersion:'1.0',sourceCommit:'a'.repeat(40),files:{}}
   const pinPath=path.join(directory,'HOST_UI_PIN.json')
   for (const name of names) pin.files[name]=sha256(fs.readFileSync(path.join(frontend,name)))
   for (const name of additiveOwnerFiles) {
@@ -60,11 +61,26 @@ test('verifies additive Import, Billing and DNS API pins without changing old in
     assert.throws(()=>verifyUIAPIInputs(frontend,directory),/UI API input drift/)
     fs.copyFileSync(path.join(root,name),target)
   }
-  fs.writeFileSync(pinPath,JSON.stringify({...pin,repository:'MalenkiySolovey/solovey-ui'}))
+  fs.writeFileSync(pinPath,JSON.stringify({...pin,repository:originalFrontendRepository}))
+  assert.doesNotThrow(()=>verifyUIAPIInputs(frontend,directory))
+  fs.writeFileSync(pinPath,JSON.stringify({...pin,repository:originalProductRepository}))
   assert.throws(()=>verifyUIAPIInputs(frontend,directory),/unsupported UI API inputs/)
   fs.writeFileSync(pinPath,JSON.stringify({...pin,repository:'example.invalid/frontend'}))
   assert.throws(()=>verifyUIAPIInputs(frontend,directory),/unapproved UI API owner/)
   assert.doesNotThrow(()=>read())
+}))
+test('admits historical or canonical component identities as a whole, never a mixed lock',()=>fixture(({read})=>{
+  const historical=read().manifest.sourceLock
+  assert.equal(validateSourceLock(historical),historical)
+  const canonical=structuredClone(historical)
+  for (const item of canonical.sources) item.module=componentSourcePaths(item.id).canonical
+  assert.equal(validateSourceLock(canonical),canonical)
+  assert.ok(canonical.sources.length>1)
+  const first=canonical.sources[0]
+  first.module=componentSourcePaths(first.id).legacy
+  assert.throws(()=>validateSourceLock(canonical),/mixed component source namespaces/)
+  first.module='github.com/ForeignOwner/solovey-component-'+first.id
+  assert.throws(()=>validateSourceLock(canonical),/unapproved component source owner/)
 }))
 test('rejects unknown manifest schema and fields',()=>fixture(({directory,read})=>{
   const trusted=rewrite(directory,manifest=>{manifest.schema='untrusted/v99'}); assert.throws(()=>read(trusted),/unsupported/)

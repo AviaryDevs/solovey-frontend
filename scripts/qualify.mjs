@@ -8,13 +8,14 @@ import {fileURLToPath} from 'node:url'
 import {stripVTControlCharacters} from 'node:util'
 import {sha256, readRegularFiles, packFiles} from './file-archive.mjs'
 import {prepareInputs} from './prepare-inputs.mjs'
+import {frontendRepository} from './source-references.mjs'
 const root = fileURLToPath(new URL('../', import.meta.url))
 const out = path.resolve(process.argv[2] || '.artifacts/producer')
 assert.ok(!fs.existsSync(out), 'qualification output must be fresh')
 fs.mkdirSync(out, {recursive: true})
 const git = args => execFileSync('git', args, {cwd: root, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024}).trim()
 assert.equal(git(['status', '--porcelain', '--untracked-files=normal']), '', 'producer source must be committed and clean')
-const source = {repo: 'MalenkiySolovey/solovey-frontend', commit: git(['rev-parse', 'HEAD']), tree: git(['rev-parse', 'HEAD^{tree}'])}
+const source = {repo: frontendRepository, commit: git(['rev-parse', 'HEAD']), tree: git(['rev-parse', 'HEAD^{tree}'])}
 const names = execFileSync('git', ['ls-files', '-z'], {cwd: root, encoding: 'utf8'}).split('\0').filter(Boolean).sort()
 const sourceFiles = new Map(names.map(name => [name, fs.readFileSync(path.join(root, name))]))
 const sourceHashes = Object.fromEntries([...sourceFiles].map(([name, bytes]) => [name, sha256(bytes)]))
