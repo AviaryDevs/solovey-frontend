@@ -11,8 +11,8 @@
     "component-telegram.module": "github.com/AviaryDevs/solovey-component-telegram",
     "component-zapret.module": "github.com/AviaryDevs/solovey-component-zapret",
     "frontend.repository": "AviaryDevs/solovey-frontend",
-    "product.fixtureRaw": "https://raw.githubusercontent.com/MalenkiySolovey/solovey-ui",
-    "product.fixtureRepository": "MalenkiySolovey/solovey-ui"
+    "product.fixtureRaw": "https://raw.githubusercontent.com/AviaryDevs/solovey-ui",
+    "product.fixtureRepository": "AviaryDevs/solovey-ui"
   },
-  "registryProjectionSHA256": "6602dd4f516524fe4022e0e2cba4e7c6948cde7cef871d177148d9731b86ad95"
+  "registryProjectionSHA256": "478f0d2d408499a937c08fa8de255c07305a2da45650b6440f1b620beacce75b"
 }
