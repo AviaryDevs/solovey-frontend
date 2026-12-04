@@ -12,7 +12,7 @@
       <div class="support-page__actions">
         <v-btn
           color="primary"
-          href="https://github.com/MalenkiySolovey/solovey-ui"
+          href="https://github.com/AviaryDevs/solovey-ui"
           prepend-icon="lucide:github"
           rel="noopener noreferrer"
           target="_blank"
@@ -21,7 +21,7 @@
           {{ $t('support.github') }}
         </v-btn>
         <v-btn
-          href="https://github.com/MalenkiySolovey/solovey-ui/issues"
+          href="https://github.com/AviaryDevs/solovey-ui/issues"
           prepend-icon="lucide:message-square"
           rel="noopener noreferrer"
           target="_blank"
