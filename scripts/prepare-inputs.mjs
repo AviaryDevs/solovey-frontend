@@ -12,7 +12,7 @@ export async function prepareInputs(root = frontendRoot, archiveFilename) {
   assert.match(admission.archiveSource, /^[a-f0-9]{40}$/)
   assert.match(admission.manifestSHA256, /^[a-f0-9]{64}$/)
   const archivePath = `${admission.archiveSource}/tests/fixtures/frontend-build-inputs/${admission.manifestSHA256}.json.gz`
-  assert.equal(admission.url, `https://raw.githubusercontent.com/${originalProductRepository}/${archivePath}`, 'historical archive admission changed')
+  assert.ok([originalProductRepository, productFixtureRepository].some(repo => admission.url === `https://raw.githubusercontent.com/${repo}/${archivePath}`), 'unapproved input archive URL')
   const raw = sourceReference('product.fixtureRaw')
   assert.equal(raw, `https://raw.githubusercontent.com/${productFixtureRepository}`, 'unapproved fixture endpoint')
   let bytes
