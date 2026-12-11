@@ -9,6 +9,7 @@
     "test": "node scripts/run-vitest.mjs run",
     "test:e2e": "playwright test",
     "test:unit": "node scripts/run-vitest.mjs run",
+    "typecheck:sdk": "vue-tsc --noEmit -p tsconfig.component-sdk.json",
     "typecheck": "vue-tsc --noEmit",
     "lint": "eslint .",
     "prebuild": "node scripts/component-build-inputs.mjs verify",

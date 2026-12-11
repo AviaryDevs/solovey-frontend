@@ -4,8 +4,9 @@ import vuetify, { transformAssetUrls } from 'vite-plugin-vuetify'
 
 // Utilities
 import path from 'node:path'
-import { defineConfig, normalizePath, type Plugin } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import { fileURLToPath, URL } from 'node:url'
+import { componentEntriesPlugin } from './scripts/component-entries-plugin.mts'
 import { readFrontendBuildInputs, selectFrontendEntries } from './scripts/component-build-inputs.mjs'
 
 const isE2E = process.env.SUI_E2E === '1'
@@ -21,7 +22,7 @@ export default defineConfig({
   base: '',
   plugins: [
     e2eBaseURLPlugin(),
-    componentEntriesPlugin(bundledEntries),
+    componentEntriesPlugin(frontendRoot, bundledEntries),
     vue({
       template: { transformAssetUrls },
     }),
@@ -121,26 +122,6 @@ export default defineConfig({
     },
   }
 })
-
-export function componentEntriesPlugin(componentEntries: Array<{id: string; entry: string}>): Plugin {
-  const moduleID = 'virtual:solovey-component-entries'
-  const resolvedModuleID = '\0' + moduleID
-
-  return {
-    name: 'solovey-component-entries',
-    resolveId(id) {
-      return id === moduleID ? resolvedModuleID : undefined
-    },
-    load(id) {
-      if (id !== resolvedModuleID) return undefined
-      const entries = componentEntries.map(({id, entry}) => {
-        const specifier = '/' + normalizePath(path.relative(frontendRoot, entry))
-        return '  ' + JSON.stringify(id) + ': () => import(' + JSON.stringify(specifier) + ')'
-      })
-      return `export const componentEntries = {\n${entries.join(',\n')}\n}\n`
-    },
-  }
-}
 
 function e2eBaseURLPlugin(): Plugin {
   return {

@@ -1,14 +1,14 @@
 import { defineConfig } from 'vitest/config'
 import vue from '@vitejs/plugin-vue'
 import { fileURLToPath, URL } from 'node:url'
-import { componentEntriesPlugin } from './vite.config.mts'
+import { componentEntriesPlugin } from './scripts/component-entries-plugin.mts'
 
 const componentProfile = ['core', 'minimal'].includes(process.env.SOLOVEY_UI_PROFILE || '') ? 'core' : 'full'
 
 export default defineConfig({
   // Loader tests provide a synthetic virtual catalog. Product composition is
   // owned and verified by component manifests plus package metadata.
-  plugins: [componentEntriesPlugin([]), vue()],
+  plugins: [componentEntriesPlugin(fileURLToPath(new URL('.', import.meta.url)), []), vue()],
   define: {
     __SOLOVEY_UI_COMPONENT_PROFILE__: JSON.stringify(componentProfile),
   },
