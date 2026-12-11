@@ -5,7 +5,6 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { verifyUIAPIInputs } from './component-source-integrity.mjs'
-import { prepareInputs } from './prepare-inputs.mjs'
 import { isFrontendPin } from './source-references.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -31,7 +30,7 @@ for (const entry of files) {
 }
 
 const temporary = fs.mkdtempSync(path.join(root, '.component-ui-check-'))
-const run = (tool, args, env = process.env) => execFileSync(process.execPath, [path.join(root, 'node_modules', tool), ...args], { cwd: root, stdio: 'inherit', env })
+const run = (tool, args) => execFileSync(process.execPath, [path.join(root, 'node_modules', tool), ...args], { cwd: root, stdio: 'inherit' })
 try {
   const staged = path.join(temporary, 'frontend')
   fs.cpSync(source, staged, { recursive: true })
@@ -42,10 +41,9 @@ try {
   }))
   run('vue-tsc/bin/vue-tsc.js', ['-p', tsconfig, '--noEmit'])
   if (tests) {
-    const admitted = await prepareInputs(root)
     const config = path.join(temporary, 'vitest.config.mts')
     fs.writeFileSync(config, `import base from '../vitest.config.ts'\nexport default { ...base, test: { ...base.test, include: [${JSON.stringify(path.basename(temporary) + '/frontend/**/*.{test,spec}.ts')}] } }\n`)
-    run('vitest/vitest.mjs', ['run', '--config', config], { ...process.env, SOLOVEY_UI_INPUTS_SHA256: admitted.manifestSHA256 })
+    run('vitest/vitest.mjs', ['run', '--config', config])
   }
 } finally {
   assert.equal(path.dirname(temporary), path.resolve(root))

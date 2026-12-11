@@ -1,0 +1,16 @@
+{
+  "extends": "./tsconfig.json",
+  "files": [
+    "./src/componentSystem/api.ts",
+    "./src/componentSystem/contributions.ts",
+    "./src/componentSystem/dnsServers.ts",
+    "./src/componentSystem/observation.ts",
+    "./src/componentSystem/panelBilling.ts",
+    "./src/componentSystem/panelImport.ts",
+    "./src/componentSystem/sdk.ts",
+    "./src/componentSystem/subscriptionSources.ts"
+  ],
+  "include": [
+    "src/**/*.d.ts"
+  ]
+}

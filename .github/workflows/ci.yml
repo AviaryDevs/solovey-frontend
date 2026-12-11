@@ -10,6 +10,37 @@ concurrency:
   group: frontend-ci-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  sdk:
+    name: component-sdk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck:sdk
+      - name: Archive the qualified SDK source checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          test ! -e .component-inputs
+          git diff --exit-code HEAD
+          mkdir -p "$RUNNER_TEMP/sdk"
+          git archive --format=tar.gz --output="$RUNNER_TEMP/sdk/frontend-source.tar.gz" HEAD
+          git show -s --format='%H%n%T' HEAD > "$RUNNER_TEMP/sdk/source.txt"
+          (cd "$RUNNER_TEMP/sdk" && sha256sum frontend-source.tar.gz > SHA256SUMS)
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: component-sdk-source
+          path: ${{ runner.temp }}/sdk
+          if-no-files-found: error
   independent:
     name: producer-${{ matrix.platform }}
     strategy:
