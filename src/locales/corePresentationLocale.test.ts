@@ -244,7 +244,7 @@ const inventory = [
   }
 ]
 const pick = (messages: any, key: string) => key.split('.').reduce((value: any, part) => value?.[part], messages)
-describe('Wave 5 core presentation localization contract', () => {
+describe('Core presentation localization contract', () => {
   for (const [locale, messages] of Object.entries({ en, ru })) {
     it(locale + ' structurally defines every selected technical/guard/guidance key', () => {
       for (const key of keys) expect(pick(messages, key), key).toEqual(expect.any(String))
